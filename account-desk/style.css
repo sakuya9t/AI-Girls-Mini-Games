@@ -13,7 +13,7 @@ main{width:min(900px,100%);padding:clamp(15px,4vw,40px) clamp(12px,2vw,22px) max
 .introduction{max-width:430px}.introduction>p:last-child{margin:14px 0 0;max-width:35ch;font-size:clamp(14px,2vw,17px)}
 .kicker,.badge small,.folio,.tag,.exhibit h3{font:700 11px/1.4 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
 .kicker{color:#754527;margin:0 0 12px}
-h1,h2,h3,p,blockquote,figure{margin:0}h1{font-family:Georgia,serif;font-size:clamp(53px,8.8vw,91px);line-height:.85;letter-spacing:-.075em}h1 em{font:italic 400 1.08em/.96 Desk,Georgia,serif;color:#9e492d}
+h1,h2,h3,p,blockquote,figure{margin:0}h1{font-family:Georgia,serif;font-size:clamp(39px,8.8vw,86px);line-height:1.12;letter-spacing:-.075em}h1 em{font:italic 400 1.08em/.96 Desk,Georgia,serif;color:#9e492d}
 .badge{position:relative;background:#fff9e6;padding:9px;border:1px solid #ac9c82;box-shadow:3px 5px 0 #6b594a20;transform:rotate(5deg);width:clamp(94px,24vw,193px);flex:none}
 .clip{position:absolute;z-index:1;left:40%;top:-11px;width:29%;height:16px;border-radius:4px;background:#657267;border:2px solid #47564d}
 .photo{background:#dfc7a3;overflow:hidden;aspect-ratio:1/.97}.photo img{width:100%;height:100%;object-fit:cover;object-position:center 16%;mix-blend-mode:multiply}

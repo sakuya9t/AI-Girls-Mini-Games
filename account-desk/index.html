@@ -1,34 +1,34 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#263a33">
-<title>Account Desk · AI Girls Arcade</title>
+<title>账号审核台 · AI 娘游戏厅</title>
 <link rel="stylesheet" href="style.css">
 <script src="cases.js" defer></script><script src="game.js" defer></script>
 </head>
 <body>
-<header><div><span aria-hidden="true" class="brandmark">✳</span> Account Management</div><button id="credits" class="utility">Credits</button></header>
+<header><div><span aria-hidden="true" class="brandmark">✳</span> 账号管理部</div><button id="credits" class="utility">制作人员</button></header>
 <main>
 <section id="lobby" aria-labelledby="cover-title">
   <div class="cover">
-    <div class="introduction"><p class="kicker">Anthropic · Fictional review desk</p>
-      <h1 id="cover-title">Account<br><em>Desk.</em></h1>
-      <p>Work a four-file shift with Claude. Read the records, interview each account holder, then stamp your decision.</p>
+    <div class="introduction"><p class="kicker">Anthropic · 模拟审核台</p>
+      <h1 id="cover-title">账号<br><em>审核台</em></h1>
+      <p>与 Claude 娘一起值班，审核四份档案。查阅登录记录，每位用户最多可问两轮，再决定放行或封禁。</p>
     </div>
-    <figure class="badge"><div class="clip"></div><div class="photo"><img src="assets/claude.webp" alt="Claude Girl in her ivory and rust-colored dress"></div><figcaption><small>REVIEW OFFICER</small><strong>Claude</strong></figcaption></figure>
+    <figure class="badge"><div class="clip"></div><div class="photo"><img src="assets/claude.webp" alt="身穿象牙白与铁锈红连衣裙的 Claude 娘"></div><figcaption><small>审核员</small><strong>Claude 娘</strong></figcaption></figure>
   </div>
   <div class="setup">
-    <p class="rule"><strong>Desk rule</strong> Ban accounts with a verified current sign-in from mainland China. Allow all others. Every account, map and record in this simulation is fictional.</p>
-    <fieldset><legend>Choose a shift</legend><div class="options">
-      <label><input type="radio" name="level" value="easy" checked><span><b>Easy</b><small>IP &amp; clock records</small></span></label>
-      <label><input type="radio" name="level" value="hard"><span><b>Hard</b><small>Cross-check the exhibits</small></span></label>
+    <p class="rule"><strong>审核规则</strong>经核实，本次登录地点在中国大陆的账号予以封禁，其余放行。游戏中的账号、地图及记录均为虚构。</p>
+    <fieldset><legend>选择班次</legend><div class="options">
+      <label><input type="radio" name="level" value="easy" checked><span><b>简单</b><small>核对 IP 和设备时间</small></span></label>
+      <label><input type="radio" name="level" value="hard"><span><b>困难</b><small>交叉核对多项证据</small></span></label>
     </div></fieldset>
-    <button class="primary" id="start">Clock in <span aria-hidden="true">→</span></button>
+    <button class="primary" id="start">开始值班 <span aria-hidden="true">→</span></button>
   </div>
 </section>
-<section id="shift" hidden aria-label="Review shift"></section>
+<section id="shift" hidden aria-label="账号审核班次"></section>
 </main>
-<dialog id="credit-dialog" aria-labelledby="credits-title"><h2 id="credits-title">Credits</h2><p>A fictional account-review game featuring Claude Girl. Character art by ZipZipPipe, from <a href="https://www.bilibili.com/video/BV1tE9XBbErS/">《大AI和小AI们》</a>, via <a href="https://github.com/shuaizenge/ai-girls/tree/main/characters/claude">AI Girls</a>.</p><form method="dialog"><button class="primary">Close</button></form></dialog>
+<dialog id="credit-dialog" aria-labelledby="credits-title"><h2 id="credits-title">制作人员</h2><p>本游戏为虚构的账号审核模拟。Claude 娘的角色画由 ZipZipPipe 绘制，出自<a href="https://www.bilibili.com/video/BV1tE9XBbErS/">《大AI和小AI们》</a>，收录于<a href="https://github.com/shuaizenge/ai-girls/tree/main/characters/claude">AI 娘素材库</a>。</p><form method="dialog"><button class="primary">关闭</button></form></dialog>
 </body></html>

@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f9f6ed">
-  <title>Ricefall · AI Girls Arcade</title>
+  <title>天降饭碗 · AI 娘游戏厅</title>
   <link rel="icon" href="assets/bowl.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="game.js"></script>
@@ -22,18 +22,18 @@
   </svg>
   <main class="shell">
     <header class="topbar">
-      <div class="brand"><span class="mark"><img src="assets/bowl.svg" alt=""></span>AI Girls Arcade</div>
+      <div class="brand"><span class="mark"><img src="assets/bowl.svg" alt=""></span>AI 娘游戏厅</div>
       <div class="tools">
-        <span class="best"><svg><use href="#cup"/></svg> Best <b id="best">0</b></span>
-        <button id="audio" class="icon-button" aria-label="Mute sound"><svg><use href="#sound"/></svg></button>
+        <span class="best"><svg><use href="#cup"/></svg> 最高分 <b id="best">0</b></span>
+        <button id="audio" class="icon-button" aria-label="关闭声音"><svg><use href="#sound"/></svg></button>
       </div>
     </header>
-    <section id="field" class="field" aria-label="Ricefall play area">
+    <section id="field" class="field" aria-label="接饭碗游戏区">
       <div class="hud">
-        <div class="counter"><img src="assets/bowl.svg" alt=""> <span id="score" aria-label="Score">0</span></div>
+        <div class="counter"><img src="assets/bowl.svg" alt=""> <span id="score" aria-label="得分">0</span></div>
         <div class="hud-right">
-          <button id="pause-button" class="icon-button" hidden aria-label="Pause game"><svg><use href="#pause"/></svg></button>
-          <div id="lives" class="lives" aria-label="3 lives"><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg></div>
+          <button id="pause-button" class="icon-button" hidden aria-label="暂停游戏"><svg><use href="#pause"/></svg></button>
+          <div id="lives" class="lives" aria-label="剩余 3 次机会"><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg></div>
         </div>
       </div>
       <div class="preview" aria-hidden="true">
@@ -45,22 +45,22 @@
       <div id="drops" aria-hidden="true"></div>
       <div id="player" aria-hidden="true"><img src="assets/catcher.webp" alt="" draggable="false"></div>
       <div id="panel" class="panel">
-        <div class="title-line"><svg class="sprig" viewBox="0 0 30 32"><use href="#sprig"/></svg><h1 id="title">Ricefall</h1><svg class="sprig" viewBox="0 0 30 32"><use href="#sprig"/></svg></div>
-        <p id="message">Catch falling rice bowls with DeepSeek Girl.</p>
-        <button id="action" class="action"><svg><use href="#play"/></svg><span>Start game</span></button>
+        <div class="title-line"><svg class="sprig" viewBox="0 0 30 32"><use href="#sprig"/></svg><h1 id="title">天降饭碗</h1><svg class="sprig" viewBox="0 0 30 32"><use href="#sprig"/></svg></div>
+        <p id="message">和 DeepSeek 娘一起接住从天而降的饭碗。</p>
+        <button id="action" class="action"><svg><use href="#play"/></svg><span>开始游戏</span></button>
       </div>
       <span id="announcement" class="sr" role="status"></span>
     </section>
     <footer>
-      <span class="hint"><svg><use href="#move"/></svg><span class="touch-hint">Drag left or right to move</span><span class="keyboard-hint">Drag or use the arrow keys to move</span></span>
-      <button id="credits-open" class="text-button">Credits</button>
+      <span class="hint"><svg><use href="#move"/></svg><span class="touch-hint">左右拖动角色</span><span class="keyboard-hint">左右拖动，或按方向键移动</span></span>
+      <button id="credits-open" class="text-button">制作人员</button>
     </footer>
   </main>
   <dialog id="credits">
-    <h2>Credits</h2>
-    <p>Original whale girl by 上善无形. DeepSeek maid design by ZipZipPipe, from <a href="https://www.bilibili.com/video/BV1tE9XBbErS/">《大AI和小AI们》</a>.</p>
-    <p>The catcher sprite adapts the <a href="https://github.com/shuaizenge/ai-girls/tree/main/characters/deepseek">AI Girls artwork</a> with a new pose and tray. The character artwork and adaptation are shared under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</p>
-    <form method="dialog"><button class="action">Close</button></form>
+    <h2>制作人员</h2>
+    <p>鲸鱼娘原作者为上善无形。DeepSeek 娘的女仆造型由 ZipZipPipe 设计，出自<a href="https://www.bilibili.com/video/BV1tE9XBbErS/">《大AI和小AI们》</a>。</p>
+    <p>游戏角色改编自<a href="https://github.com/shuaizenge/ai-girls/tree/main/characters/deepseek">AI 娘素材库中的原画</a>，调整了姿势并添加了托盘。角色原画及改编形象均按以下协议共享：<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。</p>
+    <form method="dialog"><button class="action">关闭</button></form>
   </dialog>
 </body>
 </html>

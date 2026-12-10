@@ -51,12 +51,12 @@
   function showCard() {
     locked = false;
     const i = answers.length;
-    study.innerHTML = `<div class="meta"><button class="link" id="back">← Courses</button><strong>Claim ${i + 1} of ${cards.length}</strong></div>
+    study.innerHTML = `<div class="meta"><button class="link" id="back">← 返回选课</button><strong>第 ${i + 1} 题，共 ${cards.length} 题</strong></div>
       <div class="track" aria-hidden="true">${progress()}</div>
       <article class="claim-card">
-        <div class="speaker"><span class="avatar"><img src="assets/grok.webp" alt=""></span>Grok Girl · ${course.name}</div>
-        <div class="paper"><small>Is that true?</small><h2 tabindex="-1">${cards[i][0]}</h2></div>
-        <div class="answers"><button class="choice" id="yes">✓ True</button><button class="choice" id="no">× False</button></div>
+        <div class="speaker"><span class="avatar"><img src="assets/grok.webp" alt=""></span>Grok 娘 · ${course.name}</div>
+        <div class="paper"><small>这是真的吗？</small><h2 tabindex="-1">${cards[i][0]}</h2></div>
+        <div class="answers"><button class="choice" id="yes">✓ 对</button><button class="choice" id="no">× 错</button></div>
         <section class="feedback" hidden></section></article>`;
     $('back').onclick = showHome;
     $('yes').onclick = () => answer(true);
@@ -73,20 +73,20 @@
     study.querySelector('.track').innerHTML = progress();
     const feedback = study.querySelector('.feedback');
     feedback.hidden = false;
-    const verdict = truth ? 'True' : 'False';
-    feedback.innerHTML = `<h3 tabindex="-1">${truth === value ? 'Correct' : 'Incorrect'} · ${verdict}</h3><p>${why}</p>
-      <button class="primary" id="next">${answers.length === cards.length ? 'See results' : 'Next claim'} →</button>`;
+    const verdict = truth ? '对' : '错';
+    feedback.innerHTML = `<h3 tabindex="-1">${truth === value ? '答对了' : '答错了'}，这个说法是${verdict}的。</h3><p>${why}</p>
+      <button class="primary" id="next">${answers.length === cards.length ? '查看成绩' : '下一题'} →</button>`;
     $('next').onclick = answers.length === cards.length ? finish : showCard;
     feedback.querySelector('h3').focus({preventScroll:true});
     feedback.scrollIntoView({block:'nearest'});
   }
   function finish() {
     const total = answers.filter((value, i) => value === cards[i][1]).length;
-    study.innerHTML = `<article class="result-card"><small>${course.name}</small><h2 tabindex="-1">Study set complete.</h2>
-      <p class="score">${total}<small> / ${cards.length} correct</small></p>
-      <details><summary>Review your answers</summary><ol>${cards.map(([claim, truth, why], i) =>
-        '<li><b>' + claim + '</b><p>Your answer was ' + (answers[i] ? 'true' : 'false') + '. <strong>' + (answers[i] === truth ? 'Correct.' : 'Incorrect.') + '</strong> ' + why + '</p></li>'
-      ).join('')}</ol></details><div class="actions"><button class="primary" id="again">New set →</button><button class="secondary" id="courses">Pick a course</button></div></article>`;
+    study.innerHTML = `<article class="result-card"><small>${course.name}</small><h2 tabindex="-1">本组答题完成</h2>
+      <p class="score">${total}<small> / ${cards.length} 题答对</small></p>
+      <details><summary>回顾本组答题</summary><ol>${cards.map(([claim, truth, why], i) =>
+        '<li><b>' + claim + '</b><p>你的判断：' + (answers[i] ? '对' : '错') + '。<strong>' + (answers[i] === truth ? '答对了。' : '答错了。') + '</strong> ' + why + '</p></li>'
+      ).join('')}</ol></details><div class="actions"><button class="primary" id="again">再来一组 →</button><button class="secondary" id="courses">重新选课</button></div></article>`;
     $('again').onclick = () => start(course);
     $('courses').onclick = showHome;
     study.querySelector('h2').focus({preventScroll:true});

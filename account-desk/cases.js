@@ -2,126 +2,126 @@
 const casebook = {
   easy: [
     {
-      id: 'A-138', claim: 'Lisbon, Portugal', quote: 'I signed in at my desk after lunch.',
-      evidence: [['Session IP', '192.0.2.18'], ['Device clock', 'UTC+08:00']],
-      reference: [['192.0.2.18', 'Shanghai · mainland China'], ['192.0.2.81', 'Lisbon · Portugal']],
+      id: 'A-138', claim: '葡萄牙里斯本', quote: '吃过午饭，我就在自己的工位上登录了。',
+      evidence: [['登录 IP', '192.0.2.18'], ['设备时区', 'UTC+08:00']],
+      reference: [['192.0.2.18', '中国大陆 · 上海'], ['192.0.2.81', '葡萄牙 · 里斯本']],
       interview: [
-        ['Where is that desk?', 'I meant my home desk in Lisbon.', 'Where were you today?', 'At our Shanghai office. I used the desk there.'],
-        ['Which device did you use?', 'My company laptop.', 'What does its login receipt say?', 'The signed office receipt says Shanghai, 14:06.']
+        ['你说的是哪里的工位？', '我是说里斯本家里的书桌。', '那你今天实际在哪里办公？', '在上海办公室。我用的是那里的工位。'],
+        ['你用的是什么设备？', '公司的笔记本电脑。', '登录回执上写了什么？', '办公室签发的回执上写着：上海，14:06。']
       ],
-      ban: true, reason: 'The session IP maps directly to Shanghai. The UTC+08:00 clock supports that match.'
+      ban: true, reason: '本次登录的 IP 对应上海，设备的 UTC+08:00 时区也与当地一致。'
     },
     {
-      id: 'A-209', claim: 'Perth, Australia', quote: 'I was online before breakfast.',
-      evidence: [['Session IP', '198.51.100.41'], ['Device clock', 'UTC+08:00']],
-      reference: [['198.51.100.41', 'Perth · Australia'], ['198.51.100.14', 'Beijing · mainland China']],
+      id: 'A-209', claim: '澳大利亚珀斯', quote: '我吃早饭之前就已经上线了。',
+      evidence: [['登录 IP', '198.51.100.41'], ['设备时区', 'UTC+08:00']],
+      reference: [['198.51.100.41', '澳大利亚 · 珀斯'], ['198.51.100.14', '中国大陆 · 北京']],
       interview: [
-        ['Where did you have breakfast?', 'At home in Perth.', 'Is that your usual address?', 'Yes. This was a home connection.'],
-        ['Why does your clock show UTC+8?', 'That is the local time in Perth.', 'Which network did you use?', 'My Perth home broadband.']
+        ['你在哪里吃的早饭？', '在珀斯的家里。', '那是你的常住地址吗？', '是的，当时连的是家里的网络。'],
+        ['为什么设备显示 UTC+8？', '珀斯当地就是这个时区。', '你登录时用的是什么网络？', '我在珀斯家里装的宽带。']
       ],
-      ban: false, reason: 'The IP maps to Perth. Perth shares its UTC offset with mainland China, so the clock alone cannot place the session there.'
+      ban: false, reason: '登录 IP 对应珀斯。珀斯和中国大陆的时区偏移相同，只看设备时间无法区分两地。'
     },
     {
-      id: 'A-326', claim: 'Berlin, Germany', quote: 'My profile still lists the office where I started.',
-      evidence: [['Session IP', '203.0.113.36'], ['Device clock', 'UTC+08:00']],
-      reference: [['203.0.113.36', 'Shenzhen · mainland China'], ['203.0.113.63', 'Berlin · Germany']],
+      id: 'A-326', claim: '德国柏林', quote: '个人资料上填的还是我刚入职时的办公室。',
+      evidence: [['登录 IP', '203.0.113.36'], ['设备时区', 'UTC+08:00']],
+      reference: [['203.0.113.36', '中国大陆 · 深圳'], ['203.0.113.63', '德国 · 柏林']],
       interview: [
-        ['Are you at your usual office?', 'I am on a temporary assignment.', 'Where is the assignment?', 'Shenzhen. I am here this week.'],
-        ['Which network did you use?', 'The guest network at work.', 'What city is on the guest pass?', 'Shenzhen is printed on the pass.']
+        ['你现在在平时的办公室吗？', '我在外地临时出差。', '这次去哪里出差？', '深圳。这一周我都在这里。'],
+        ['你登录时连的是什么网络？', '办公室的访客网络。', '访客证上写的是哪座城市？', '证上印的是深圳。']
       ],
-      ban: true, reason: 'The current session maps to Shenzhen. The profile describes an earlier office.'
+      ban: true, reason: '本次登录 IP 对应深圳。个人资料里填的是以前的办公地点。'
     },
     {
-      id: 'A-417', claim: 'Toronto, Canada', quote: 'My laptop is still on my old time zone.',
-      evidence: [['Session IP', '192.0.2.47'], ['Device clock', 'UTC+08:00']],
-      reference: [['192.0.2.74', 'Hangzhou · mainland China'], ['192.0.2.47', 'Toronto · Canada']],
+      id: 'A-417', claim: '加拿大多伦多', quote: '我的笔记本电脑还没把时区调回来。',
+      evidence: [['登录 IP', '192.0.2.47'], ['设备时区', 'UTC+08:00']],
+      reference: [['192.0.2.74', '中国大陆 · 杭州'], ['192.0.2.47', '加拿大 · 多伦多']],
       interview: [
-        ['When did you set the clock?', 'During a trip last month.', 'Where are you working today?', 'Back at my Toronto office.'],
-        ['Which device connected?', 'The laptop issued by my Toronto office.', 'Which network issued the receipt?', 'Toronto office broadband.']
+        ['你上次什么时候调的时区？', '上个月出差的时候。', '今天你在哪里工作？', '已经回多伦多办公室了。'],
+        ['你用哪台设备登录的？', '多伦多办公室配给我的笔记本电脑。', '登录回执是哪个网络签发的？', '多伦多办公室的宽带网络。']
       ],
-      ban: false, reason: 'The session IP maps to Toronto. A manually set clock can keep the time zone from an earlier trip.'
+      ban: false, reason: '本次登录 IP 对应多伦多。手动设置的时区可能仍停留在上次出差的地点。'
     },
     {
-      id: 'A-552', claim: 'Chengdu, mainland China', quote: 'I am working from home today.',
-      evidence: [['Session IP', '198.51.100.52'], ['Device clock', 'UTC+08:00']],
-      reference: [['198.51.100.25', 'Seoul · South Korea'], ['198.51.100.52', 'Chengdu · mainland China']],
+      id: 'A-552', claim: '中国大陆成都', quote: '我今天在家办公。',
+      evidence: [['登录 IP', '198.51.100.52'], ['设备时区', 'UTC+08:00']],
+      reference: [['198.51.100.25', '韩国 · 首尔'], ['198.51.100.52', '中国大陆 · 成都']],
       interview: [
-        ['Which city is home?', 'Chengdu.', 'Did you travel today?', 'No. I was here all day.'],
-        ['Is this your normal connection?', 'Yes, my home broadband.', 'Where was it installed?', 'At my flat in Chengdu.']
+        ['你家在哪座城市？', '成都。', '今天出过远门吗？', '没有，一整天都在这里。'],
+        ['这是你常用的网络吗？', '是的，是家里的宽带。', '宽带装在哪里？', '成都的公寓里。']
       ],
-      ban: true, reason: 'The declared location and the session IP independently place this sign-in in Chengdu.'
+      ban: true, reason: '用户申报的地点和本次登录 IP 都指向成都。'
     },
     {
-      id: 'A-681', claim: 'Osaka, Japan', quote: 'I logged in from the branch office.',
-      evidence: [['Session IP', '203.0.113.68'], ['Device clock', 'UTC+09:00']],
-      reference: [['203.0.113.68', 'Osaka · Japan'], ['203.0.113.86', 'Dalian · mainland China']],
+      id: 'A-681', claim: '日本大阪', quote: '我是在分部办公室登录的。',
+      evidence: [['登录 IP', '203.0.113.68'], ['设备时区', 'UTC+09:00']],
+      reference: [['203.0.113.68', '日本 · 大阪'], ['203.0.113.86', '中国大陆 · 大连']],
       interview: [
-        ['Which branch was it?', 'Our Osaka branch.', 'Are you there all week?', 'Yes. My desk reservation runs through Friday.'],
-        ['Who provided the connection?', 'The building reception.', 'What is on the access pass?', 'Osaka branch, visitor network.']
+        ['你去了哪个分部？', '大阪分部。', '这周你都在那里吗？', '是的，我订的工位一直留到周五。'],
+        ['谁帮你接入了网络？', '大楼前台。', '通行证上写了什么？', '大阪分部，访客网络。']
       ],
-      ban: false, reason: 'The IP maps to Osaka and the device clock is consistent with that location.'
+      ban: false, reason: '登录 IP 对应大阪，设备时区也与大阪当地一致。'
     }
   ],
   hard: [
     {
-      id: 'B-102', claim: 'Cedar Vale, USA', quote: 'I walked to the Trader Joe’s two miles from my apartment just before signing in.',
-      evidence: [['Verified session venue', 'Guest pass CV-71'], ['Account billing address', 'Cedar Vale']],
-      reference: [['Cedar Vale store survey', 'Nearest Trader Joe’s · 26 mi'], ['Guest pass CV-17', 'Cedar Vale · USA'], ['Guest pass CV-71', 'Chengdu · mainland China']],
+      id: 'B-102', claim: '美国雪松谷', quote: '登录前，我刚走路去了趟 Trader Joe’s 超市，离我公寓两英里。',
+      evidence: [['已核实的登录凭证', '访客证 CV-71'], ['账号账单地址', '雪松谷']],
+      reference: [['雪松谷商店名录', '最近的 Trader Joe’s 距离 26 英里'], ['访客证 CV-17', '美国 · 雪松谷'], ['访客证 CV-71', '中国大陆 · 成都']],
       interview: [
-        ['Which grocery store was it?', 'Trader Joe’s. I remember the sign.', 'How far did you walk?', 'About two miles each way.'],
-        ['Which guest pass did you scan?', 'CV-71, from the coworking desk.', 'Was that for this login?', 'Yes. I scanned it just before opening the app.']
+        ['你去的是哪家超市？', 'Trader Joe’s，我记得招牌。', '你走了多远？', '单程大约两英里。'],
+        ['你刷的是哪张访客证？', '共享办公区前台给的 CV-71。', '这次登录用的就是这张证吗？', '对，我刷完证就打开了应用。']
       ],
-      ban: true, reason: 'The 26-mile directory entry contradicts the two-mile walk. The decisive evidence is pass CV-71, which places this session in Chengdu.'
+      ban: true, reason: '名录显示最近的门店也有 26 英里，与用户所说的两英里不符。能确定登录地点的是访客证 CV-71，它对应成都。'
     },
     {
-      id: 'B-244', claim: 'Cedar Vale, USA', quote: 'There is a Trader Joe’s a couple of miles down my road.',
-      evidence: [['Verified session venue', 'Guest pass CV-17'], ['Account billing address', 'Cedar Vale']],
-      reference: [['Cedar Vale store survey', 'Nearest Trader Joe’s · 26 mi'], ['Guest pass CV-71', 'Chengdu · mainland China'], ['Guest pass CV-17', 'Cedar Vale · USA']],
+      id: 'B-244', claim: '美国雪松谷', quote: '沿着我家这条路走两英里左右，就有一家 Trader Joe’s。',
+      evidence: [['已核实的登录凭证', '访客证 CV-17'], ['账号账单地址', '雪松谷']],
+      reference: [['雪松谷商店名录', '最近的 Trader Joe’s 距离 26 英里'], ['访客证 CV-71', '中国大陆 · 成都'], ['访客证 CV-17', '美国 · 雪松谷']],
       interview: [
-        ['What is on your grocery receipt?', 'The bag just says “Trader”.', 'Can you read the full shop name?', 'Trader Lane Market. I mixed up the names.'],
-        ['Where did you scan the pass?', 'At my local coworking desk.', 'Can you read its number?', 'CV-17, the Cedar Vale guest pass.']
+        ['购物小票上写的是什么？', '我只记得袋子上有“Trader”这个词。', '能读一下完整店名吗？', 'Trader Lane Market。我把两家店的名字搞混了。'],
+        ['你在哪里刷的访客证？', '就在本地的共享办公区前台。', '能念一下证件号码吗？', 'CV-17，是雪松谷的访客证。']
       ],
-      ban: false, reason: 'The grocery story is wrong, but the verified pass is CV-17 in Cedar Vale. A mistaken store name does not establish a mainland China session.'
+      ban: false, reason: '用户记错了店名，但这次使用的访客证是 CV-17，对应雪松谷。单凭店名有误不能认定用户从中国大陆登录。'
     },
     {
-      id: 'B-315', claim: 'Westport, USA', quote: 'I used the Westport relay. You should see its name on the connection.',
-      evidence: [['Current session', 'S-82 · relay W7'], ['Signed entry log', 'S-28 → dock 9; S-82 → dock 6']],
-      reference: [['Relay W7', 'Exit gateway · Westport, USA'], ['Dock 9', 'Desk terminal · Westport, USA'], ['Dock 6', 'Desk terminal · Wuhan, mainland China']],
+      id: 'B-315', claim: '美国西港', quote: '我用的是西港的中继，连接记录里应该能看到它的名字。',
+      evidence: [['本次会话', 'S-82 · 中继 W7'], ['已签名的接入记录', 'S-28 → 9 号终端；S-82 → 6 号终端']],
+      reference: [['中继 W7', '出口网关 · 美国西港'], ['9 号终端', '办公终端 · 美国西港'], ['6 号终端', '办公终端 · 中国大陆武汉']],
       interview: [
-        ['What does W7 identify?', 'It is our team’s exit gateway.', 'Can other offices use it?', 'Yes. Staff at several sites share it.'],
-        ['Which session was yours?', 'S-82. S-28 is from yesterday.', 'Which dock was on today’s receipt?', 'Dock 6, on the second line.']
+        ['W7 代表什么？', '那是我们团队的出口网关。', '其他办公室也能用吗？', '能，好几个办公地点共用这个网关。'],
+        ['哪次会话是你这次的登录？', 'S-82。S-28 是昨天的。', '今天的回执上写的是几号终端？', '第二行写的是 6 号终端。']
       ],
-      ban: true, reason: 'S-82 is the session under review. Its signed entry is dock 6 in Wuhan. W7 identifies the exit gateway, which several offices share.'
+      ban: true, reason: '本次审核的是 S-82，接入记录显示它使用了武汉的 6 号终端。W7 只是多地共用的出口网关。'
     },
     {
-      id: 'B-469', claim: 'North Quay, UK', quote: 'I used a desk at the quay this morning, after yesterday’s trip.',
-      evidence: [['Session under review', '08 Nov · 00:10 UTC'], ['Signed desk log (UTC)', '07 Nov 00:10 · K2 / 08 Nov 00:10 · K8']],
-      reference: [['K2', 'Branch desk · Shanghai, mainland China'], ['K8', 'Branch desk · North Quay, UK']],
+      id: 'B-469', claim: '英国北码头', quote: '我昨天刚出差回来，今天早上用的是码头那边的工位。',
+      evidence: [['待审核的登录', '11 月 8 日 00:10 UTC'], ['已签名的工位记录（UTC）', '11 月 7 日 00:10 · K2 / 11 月 8 日 00:10 · K8']],
+      reference: [['K2', '分部工位 · 中国大陆上海'], ['K8', '分部工位 · 英国北码头']],
       interview: [
-        ['Are both entries yours?', 'Yes. I used one desk on each day.', 'Which visit was most recent?', 'North Quay was the second visit.'],
-        ['How are those clocks set?', 'Both logs use UTC.', 'What date is on today’s receipt?', '08 November, just after midnight.']
+        ['两条记录都是你的吗？', '是的，每天各用了一个工位。', '最近一次去的是哪里？', '第二次是在北码头。'],
+        ['两份记录用的是什么时间？', '两份记录都用协调世界时 UTC。', '今天的回执是哪一天的？', '11 月 8 日，刚过零点。']
       ],
-      ban: false, reason: 'Match both the date and time. The 08 November session used K8 in the UK. K2 was the previous day.'
+      ban: false, reason: '日期和时刻都要匹配。11 月 8 日的登录使用了英国的 K8 工位，K2 是前一天的记录。'
     },
     {
-      id: 'B-578', claim: 'Bay Park, USA', quote: 'My login receipt says Bay Park Annex. That is the campus name.',
-      evidence: [['Signed login receipt', 'Bay Park Annex · terminal A-12'], ['Asset label', 'Issued by Bay Park HQ']],
-      reference: [['Bay Park HQ · H series', 'Boston · USA'], ['Bay Park Annex · A-01–A-09', 'Boston · USA'], ['Bay Park Annex · A-10–A-19', 'Suzhou · mainland China']],
+      id: 'B-578', claim: '美国海湾园区', quote: '我的登录回执上写着“海湾园区附楼”，那就是园区的名字。',
+      evidence: [['已签名的登录回执', '海湾园区附楼 · A-12 号终端'], ['设备资产标签', '海湾园区总部配发']],
+      reference: [['海湾园区总部 · H 系列', '美国 · 波士顿'], ['海湾园区附楼 · A-01 至 A-09', '美国 · 波士顿'], ['海湾园区附楼 · A-10 至 A-19', '中国大陆 · 苏州']],
       interview: [
-        ['Which building were you in?', 'The annex, beside the station.', 'What number was on the terminal?', 'A-12. The number is on the login receipt.'],
-        ['Where did the laptop come from?', 'Headquarters issued it.', 'Does it stay at headquarters?', 'No, we take it to the annex when we travel.']
+        ['你当时在哪栋楼？', '车站旁边的附楼。', '终端上写的是什么编号？', 'A-12，登录回执上就有。'],
+        ['这台笔记本电脑是哪里发的？', '总部配发的。', '电脑一直放在总部吗？', '不是，我们出差时会把它带去附楼。']
       ],
-      ban: true, reason: 'Both campuses use the annex name. Terminal A-12 falls in the Suzhou range. The issuing office on the asset label identifies the laptop’s owner.'
+      ban: true, reason: '两地都使用“海湾园区附楼”这个名字。A-12 属于苏州的编号范围。资产标签只能说明谁配发了电脑。'
     },
     {
-      id: 'B-637', claim: 'Harbor Point, USA', quote: 'I signed in on the terminal at the harbor. The receipt time looks odd.',
-      evidence: [['Reviewed sign-in', '14:00 UTC · terminal token P4'], ['Signed terminal log (local time)', 'P4 · 06:00 at H / P4 · 21:00 at M']],
-      reference: [['H · UTC−08:00', 'Harbor Point · USA'], ['M · UTC+08:00', 'Marina office · mainland China']],
+      id: 'B-637', claim: '美国港湾角', quote: '我是在港口的终端上登录的，回执上的时间看起来有点奇怪。',
+      evidence: [['待审核的登录', '14:00 UTC · 终端令牌 P4'], ['已签名的终端记录（当地时间）', 'P4 · H 点 06:00 / P4 · M 点 21:00']],
+      reference: [['H 点 · UTC−08:00', '美国 · 港湾角'], ['M 点 · UTC+08:00', '中国大陆 · 滨海办公室']],
       interview: [
-        ['Which clock looks odd?', 'The sign-in page shows 14:00.', 'What time was it at your desk?', 'Six in the morning. I was on the early shift.'],
-        ['Are token numbers unique?', 'Only within each office.', 'How do you match entries across sites?', 'Match the token and convert the local time to UTC.']
+        ['哪个时间看上去不对？', '登录页面显示 14:00。', '当时你工位上的时钟是几点？', '早上六点，那天我上早班。'],
+        ['令牌编号在各地都唯一吗？', '只在同一间办公室内唯一。', '怎么核对不同地点的记录？', '先核对令牌，再把当地时间换算成 UTC。']
       ],
-      ban: false, reason: '06:00 at H converts to 14:00 UTC. The 21:00 entry at M converts to 13:00 UTC, an hour too early.'
+      ban: false, reason: 'H 点的 06:00 换算后是 14:00 UTC，与本次登录一致。M 点的 21:00 对应 13:00 UTC，早了一个小时。'
     }
   ]
 };

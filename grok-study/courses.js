@@ -1,54 +1,54 @@
 const courses = [
   {
-    name: 'Mathematics', icon: 'math', color: 'mint', topic: 'Numbers, shapes & patterns',
+    name: '数学', icon: 'math', color: 'mint', topic: '数、图形与规律',
     claims: [
-      ['Zero is an even integer.', true, 'An even integer can be written as 2 × n for some integer n. Zero is 2 × 0.'],
-      ['A 20% discount followed by a 20% price increase restores the original price.', false, 'Start with $100. The discount gives $80, and 20% of $80 is $16. The final price is $96.'],
-      ['Every square is a rectangle.', true, 'A rectangle has four right angles. A square satisfies that definition and also has four equal sides.'],
-      ['A larger denominator always makes a positive fraction larger when its numerator stays the same.', false, 'Compare 1/3 with 1/6. Splitting the same whole into more equal parts makes each part smaller.'],
-      ['Two fair coin tosses can both land heads.', true, 'The tosses are independent. The chance of two heads is 1/2 × 1/2, or 1/4.'],
-      ['The number 1 is prime.', false, 'A prime has exactly two positive divisors. The number 1 has only one positive divisor.'],
-      ['Doubling the side length of a square quadruples its area.', true, 'If the side is s, the area is s². After doubling, the area is (2s)² = 4s².'],
-      ['The mean of a list of integers must be one of the numbers in the list.', false, 'The mean of 2 and 4 is 3. An average can fall between the values that produced it.']
+      ['零是偶数。', true, '偶数可以写成 2 × n，其中 n 是整数。因为 0 = 2 × 0，所以零是偶数。'],
+      ['商品先打八折，再涨价 20%，就会恢复原价。', false, '假设原价是 100 元，打八折后为 80 元。再涨价 20% 只增加 16 元，最终售价是 96 元。'],
+      ['每个正方形都是长方形。', true, '长方形是四个角都是直角的四边形。正方形符合这个定义，而且四条边等长。'],
+      ['分子不变时，正分数的分母越大，分数就越大。', false, '比较 1/3 和 1/6 就能看出来：把同一个整体平均分成更多份，每一份反而更小。'],
+      ['连续抛两次均匀的硬币，有可能两次都是正面。', true, '两次抛掷相互独立。连续两次出现正面的概率是 1/2 × 1/2，即 1/4。'],
+      ['1 是质数。', false, '质数恰好有两个正因数。1 只有一个正因数，就是它自己。'],
+      ['正方形的边长变为原来的两倍，面积就变为原来的四倍。', true, '设边长为 s，原面积为 s²。边长翻倍后的面积为 (2s)² = 4s²。'],
+      ['一组整数的平均数一定是这组数中的某个数。', false, '2 和 4 的平均数是 3，而 3 并不在这组数里。']
     ]
   },
   {
-    name: 'English', icon: 'english', color: 'peach', topic: 'Grammar, words & literature',
+    name: '英语', icon: 'english', color: 'peach', topic: '语法、词汇与文学',
     claims: [
-      ['In “the children’s books,” the apostrophe marks possession.', true, 'Children is already plural. Adding ’s shows that the books belong to the children.'],
-      ['“Its” always means “it is.”', false, 'Its shows possession, as in “the dog wagged its tail.” It’s, with an apostrophe, can mean “it is” or “it has.”'],
-      ['“The wind whispered” is an example of personification.', true, 'Whispering is a human action. Giving that action to the wind is personification.'],
-      ['A narrator who uses “I” must be the author of the story.', false, 'The author can invent a first-person narrator. The “I” belongs to that narrative voice.'],
-      ['“Their” and “there” are homophones in standard English.', true, 'They have the same pronunciation but different meanings and spellings.'],
-      ['“The cake was eaten by Ava” uses the active voice.', false, 'The subject, the cake, receives the action. In the active version, “Ava ate the cake,” Ava performs it.'],
-      ['In “Mira ran quickly,” the word “quickly” modifies the verb.', true, 'Quickly is an adverb here. It tells us how Mira ran.'],
-      ['Every English plural is formed by adding the letter s.', false, 'Some plurals change form. For example, mouse becomes mice and child becomes children.']
+      ['在“the children’s books”中，撇号用于表示所属关系。', true, 'children 已经是复数形式。加上 ’s 后，整个短语的意思是“孩子们的书”。'],
+      ['英语中的 its 总是表示 it is。', false, 'its 表示所属关系。例如在“The dog wagged its tail.”中，its tail 是“它的尾巴”。带撇号的 it’s 才是 it is 或 it has 的缩写。'],
+      ['“The wind whispered”（风在低语）使用了拟人的修辞手法。', true, '低语是人的行为。把风写成会低语的角色，就是拟人。'],
+      ['故事中使用“I”自称的叙述者一定就是作者本人。', false, '作者可以虚构第一人称叙述者。故事里的“I”指讲述故事的角色。'],
+      ['在标准英语中，their 和 there 是同音词。', true, '这两个词读音相同，拼写和含义不同。'],
+      ['“The cake was eaten by Ava.”使用的是主动语态。', false, '主语 the cake 是动作的承受者。改成主动语态是“Ava ate the cake.”，由动作的执行者 Ava 作主语。'],
+      ['在“Mira ran quickly.”中，quickly 修饰动词 ran。', true, 'quickly 在这里是副词，说明米拉跑得怎么样。'],
+      ['英语名词的复数都是在词尾加 s 构成的。', false, '有些名词的复数形式不规则，例如 mouse 的复数是 mice，child 的复数是 children。']
     ]
   },
   {
-    name: 'Science', icon: 'science', color: 'lilac', topic: 'Physics, biology & chemistry',
+    name: '科学', icon: 'science', color: 'lilac', topic: '物理、生物与化学',
     claims: [
-      ['Sound needs a material medium to travel.', true, 'Sound propagates through vibrations in matter. With no particles to carry the vibration, ordinary sound cannot cross a vacuum.'],
-      ['Earth’s seasons are mainly caused by changes in its distance from the Sun.', false, 'Earth’s tilted axis changes both the angle of sunlight and the length of the day in each hemisphere.'],
-      ['Water can evaporate below its boiling point.', true, 'Some molecules at the surface have enough energy to escape. That is how a puddle dries on a cool day.'],
-      ['Plants only use oxygen at night.', false, 'Plant cells use oxygen in aerobic respiration during the day as well. Photosynthesis can mask that oxygen uptake in daylight.'],
-      ['An atom’s proton count determines its chemical element.', true, 'The number of protons is the atomic number. All carbon atoms have six protons.'],
-      ['The Moon produces the visible sunlight that makes it shine at night.', false, 'The bright portion we see is sunlight reflected from the lunar surface.'],
-      ['In a vacuum near Earth, two small objects dropped together fall with the same acceleration.', true, 'With air resistance removed, gravitational acceleration at the same location is independent of the falling object’s mass.'],
-      ['A material must get hotter while it is melting at a fixed pressure.', false, 'A pure substance can stay at its melting temperature while incoming energy changes it from solid to liquid.']
+      ['声音的传播需要介质。', true, '声音靠物质的振动传播。真空中没有传递振动的粒子，所以声音无法穿过真空。'],
+      ['地球上四季的变化主要是由日地距离的变化造成的。', false, '地轴是倾斜的。随着地球绕太阳公转，同一地区的太阳光入射角和昼长会随之变化，形成四季。'],
+      ['水在低于沸点时也能蒸发。', true, '液面上有些水分子有足够的能量逸出。即使天气凉爽，地上的水洼也能慢慢变干。'],
+      ['植物只有在夜间才消耗氧气。', false, '植物细胞在白天也会通过有氧呼吸消耗氧气，只是光合作用释放的氧气可能掩盖这一现象。'],
+      ['原子核中的质子数决定了它属于哪种化学元素。', true, '质子数就是原子序数。例如，所有碳原子都有 6 个质子。'],
+      ['夜里看到的月光是月球自己发出的可见光。', false, '我们看到月面明亮的部分，是因为月面把太阳光反射到了地球。'],
+      ['在地球附近的真空中，从同一位置同时释放的两个小物体具有相同的自由落体加速度。', true, '没有空气阻力时，同一位置的重力加速度与下落物体的质量无关。'],
+      ['在压强不变时，物质在熔化过程中温度一定会上升。', false, '纯物质可以在熔点保持恒温。此时吸收的能量用于使物质由固态变成液态。']
     ]
   },
   {
-    name: 'Geography', icon: 'geo', color: 'blue', topic: 'Maps, oceans & landforms',
+    name: '地理', icon: 'geo', color: 'blue', topic: '地图、海洋与地形',
     claims: [
-      ['The equator is at zero degrees latitude.', true, 'Latitude measures angular distance north or south from the equator. The equator is the reference line.'],
-      ['All deserts are hot.', false, 'Deserts are defined by low precipitation. Antarctica contains an extensive cold desert.'],
-      ['Africa has land in both the Northern and Southern Hemispheres.', true, 'The equator crosses Africa, leaving part of the continent on each side.'],
-      ['Lines of latitude meet at both poles.', false, 'Lines of latitude are parallel circles. Meridians, the lines of longitude, converge at the poles.'],
-      ['A map scale of 1:50,000 means that 1 cm on the map represents 500 m on the ground.', true, 'Multiply by 50,000 to get 50,000 cm, then divide by 100 to convert to 500 m.'],
-      ['A river must flow south because south is down on many maps.', false, 'Rivers flow downhill under gravity. That downhill path can lead in any compass direction.'],
-      ['The Andes run along the western side of South America.', true, 'The mountain chain follows the continent’s western margin near the Pacific Ocean.'],
-      ['A peninsula is surrounded by water on every side.', false, 'A peninsula remains connected to a larger landmass. An island is surrounded by water on all sides.']
+      ['赤道的纬度是 0°。', true, '纬度以赤道为起点，表示一个地点向北或向南偏离赤道的角度。'],
+      ['所有荒漠都很热。', false, '荒漠的主要特征是降水稀少。南极洲就有大片寒冷的极地荒漠。'],
+      ['非洲在南半球和北半球都有陆地。', true, '赤道穿过非洲，因此非洲有一部分在赤道以北，另一部分在赤道以南。'],
+      ['纬线在南北两极相交。', false, '纬线彼此平行。汇聚于南北两极的是经线。'],
+      ['在比例尺为 1∶50 000 的地图上，图上 1 厘米代表实地 500 米。', true, '图上 1 厘米对应实地 50 000 厘米。每 100 厘米等于 1 米，换算后就是 500 米。'],
+      ['许多地图上南方在下，所以河流一定向南流。', false, '河水在重力作用下沿地势流向低处。具体流向取决于地形，可以是任何方向。'],
+      ['安第斯山脉沿南美洲西部延伸。', true, '安第斯山脉位于南美洲大陆西缘，靠近太平洋。'],
+      ['半岛的四面都被水环绕。', false, '半岛仍与较大的陆地相连。四面环水的是岛屿。']
     ]
   }
 ];

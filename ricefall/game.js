@@ -68,7 +68,7 @@
 
   function updateSoundButton() {
     audioButton.querySelector('use').setAttribute('href', muted ? '#silent' : '#sound');
-    audioButton.setAttribute('aria-label', muted ? 'Enable sound' : 'Mute sound');
+    audioButton.setAttribute('aria-label', muted ? '开启声音' : '关闭声音');
   }
 
   function prepareAudio() {
@@ -104,7 +104,7 @@
       save('best', best);
     }
     hearts.forEach((heart, index) => heart.classList.toggle('lost', index >= lives));
-    byId('lives').setAttribute('aria-label', lives + ' lives');
+    byId('lives').setAttribute('aria-label', `剩余 ${lives} 次机会`);
   }
 
   function pointEffect(x) {
@@ -155,7 +155,7 @@
   function pause() {
     if (state !== 'playing') return;
     stopRound('paused');
-    showPanel('Paused', 'Resume to keep catching.', 'Resume');
+    showPanel('已暂停', '准备好后，继续接饭碗吧。', '继续游戏');
   }
 
   function miss() {
@@ -169,11 +169,11 @@
       stopRound('over');
       drops.replaceChildren();
       bowls.length = 0;
-      const result = 'You caught ' + score + (score === 1 ? ' bowl.' : ' bowls.');
-      showPanel('Round over', result, 'Play again');
-      byId('announcement').textContent = 'Round over. ' + result;
+      const result = `你接住了 ${score} 个饭碗。`;
+      showPanel('本局结束', result, '再玩一次');
+      byId('announcement').textContent = '本局结束。' + result;
     } else {
-      byId('announcement').textContent = lives + (lives === 1 ? ' life left.' : ' lives left.');
+      byId('announcement').textContent = `剩余 ${lives} 次机会。`;
     }
   }
 

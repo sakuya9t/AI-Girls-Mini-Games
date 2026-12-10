@@ -5,6 +5,7 @@
   const dialog = $('credit-dialog');
   let files = [];
   let results = [];
+  const levelNames = {easy: '简单', hard: '困难'};
   let difficulty = 'easy';
   let transcript = [];
   let decided = false;
@@ -23,7 +24,7 @@
   function renderQuestions() {
     const file = files[results.length];
     const count = transcript.length;
-    $('rounds').textContent = count + '/2 asked';
+    $('rounds').textContent = `已提问 ${count}/2 轮`;
     $('transcript').innerHTML = transcript.map(({topic, offset}) =>
       '<p class="exchange"><b>' + file.interview[topic][offset] + '</b>' + file.interview[topic][offset + 1] + '</p>'
     ).join('');
@@ -49,14 +50,14 @@
     decided = false;
     transcript = [];
     shift.innerHTML = `
-      <p class="folio"><span>${difficulty} shift</span><span>File ${index + 1} / ${files.length}</span></p>
+      <p class="folio"><span>${levelNames[difficulty]}班次</span><span>档案 ${index + 1} / ${files.length}</span></p>
       <article class="file">
-        <p class="tag">Account file ${file.id}</p><h2 tabindex="-1">Declared location</h2>
+        <p class="tag">账号档案 ${file.id}</p><h2 tabindex="-1">申报地点</h2>
         <strong>${file.claim}</strong><blockquote>“${file.quote}”</blockquote>
-        <div class="two"><section class="exhibit"><h3>Session record</h3>${rows(file.evidence)}</section>
-        <section class="exhibit"><h3>Desk reference</h3>${rows(file.reference)}</section></div>
-        <section class="interview"><h3>Interview <span id="rounds"></span></h3><div id="transcript" aria-live="polite"></div><div id="questions"></div></section>
-        <div class="actions"><button class="stamp" id="allow">✓ Allow</button><button class="stamp ban" id="ban">× Ban account</button></div>
+        <div class="two"><section class="exhibit"><h3>登录记录</h3>${rows(file.evidence)}</section>
+        <section class="exhibit"><h3>核对资料</h3>${rows(file.reference)}</section></div>
+        <section class="interview"><h3>询问用户 <span id="rounds"></span></h3><div id="transcript" aria-live="polite"></div><div id="questions"></div></section>
+        <div class="actions"><button class="stamp" id="allow">✓ 放行</button><button class="stamp ban" id="ban">× 封禁账号</button></div>
       </article><section id="finding" hidden></section>`;
     renderQuestions();
     $('allow').onclick = () => judge(false);
@@ -75,18 +76,18 @@
     const finding = $('finding');
     finding.className = 'review' + (correct ? '' : ' incorrect');
     finding.hidden = false;
-    finding.innerHTML = `<h3 tabindex="-1">${correct ? 'Correct ruling' : 'Ruling overturned'} · ${file.ban ? 'Ban' : 'Allow'}</h3>
-      <p>${file.reason}</p><button id="next" class="primary">${results.length === files.length ? 'Finish shift' : 'Next file'} →</button>`;
+    finding.innerHTML = `<h3 tabindex="-1">${correct ? '判定正确' : '判定有误'} · ${file.ban ? '封禁' : '放行'}</h3>
+      <p>${file.reason}</p><button id="next" class="primary">${results.length === files.length ? '结束值班' : '下一份档案'} →</button>`;
     $('next').onclick = results.length === files.length ? finish : openFile;
     finding.querySelector('h3').focus({preventScroll:true});
     finding.scrollIntoView({block:'nearest'});
   }
   function finish() {
     const correct = results.filter(result => result.correct).length;
-    shift.innerHTML = `<div class="summary"><p class="tag">${difficulty} shift · filed</p><h2 tabindex="-1">Shift complete.</h2>
-      <p><strong>${correct} of ${files.length} correct rulings</strong></p>
-      <ol>${results.map(({file, correct, ban}) => '<li><strong>' + file.id + '</strong> · ' + (ban ? 'Ban' : 'Allow') + ' · ' + (correct ? 'upheld' : 'overturned') + '</li>').join('')}</ol>
-      <button id="again" class="primary">Choose another shift →</button></div>`;
+    shift.innerHTML = `<div class="summary"><p class="tag">${levelNames[difficulty]}班次 · 已归档</p><h2 tabindex="-1">本班次已结束</h2>
+      <p><strong>共审核 ${files.length} 份档案，判对 ${correct} 份</strong></p>
+      <ol>${results.map(({file, correct, ban}) => '<li><strong>' + file.id + '</strong> · ' + (ban ? '封禁' : '放行') + ' · ' + (correct ? '判定正确' : '判定有误') + '</li>').join('')}</ol>
+      <button id="again" class="primary">重新选择班次 →</button></div>`;
     $('again').onclick = () => { shift.hidden = true; lobby.hidden = false; $('start').focus({preventScroll:true}); window.scrollTo(0, 0); };
     shift.querySelector('h2').focus();
     window.scrollTo(0, 0);
