@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f9f6ed">
+  <title>Ricefall · AI Girls Arcade</title>
+  <link rel="icon" href="assets/bowl.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="silent" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6m0-6-5 6"/></symbol>
+    <symbol id="cup" viewBox="0 0 24 24"><path d="M7 4h10v5c0 4-2 6-5 6s-5-2-5-6zM7 6H3v2c0 3 2 4 5 4m9-6h4v2c0 3-2 4-5 4m-4 3v5m-4 1h8"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21S2 15 2 8.7C2 3 9 2 12 7c3-5 10-4 10 1.7C22 15 12 21 12 21Z"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5 20 12 7 19.5z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+    <symbol id="move" viewBox="0 0 24 24"><path d="M2 12h20M6 8l-4 4 4 4m12-8 4 4-4 4"/></symbol>
+    <symbol id="sprig" viewBox="0 0 30 32"><path d="M3 29Q16 17 25 3"/><g fill="currentColor" stroke="none"><ellipse cx="9" cy="20" rx="2.1" ry="4.5" transform="rotate(-12 9 20)"/><ellipse cx="15" cy="19" rx="2" ry="4.6" transform="rotate(64 15 19)"/><ellipse cx="15" cy="13" rx="2" ry="4.3"/><ellipse cx="21" cy="12" rx="2" ry="4.2" transform="rotate(61 21 12)"/><ellipse cx="22" cy="6" rx="2" ry="4" transform="rotate(23 22 6)"/></g></symbol>
+  </svg>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="mark"><img src="assets/bowl.svg" alt=""></span>AI Girls Arcade</div>
+      <div class="tools">
+        <span class="best"><svg><use href="#cup"/></svg> Best <b id="best">0</b></span>
+        <button id="audio" class="icon-button" aria-label="Mute sound"><svg><use href="#sound"/></svg></button>
+      </div>
+    </header>
+    <section id="field" class="field" aria-label="Ricefall play area">
+      <div class="hud">
+        <div class="counter"><img src="assets/bowl.svg" alt=""> <span id="score" aria-label="Score">0</span></div>
+        <div class="hud-right">
+          <button id="pause-button" class="icon-button" hidden aria-label="Pause game"><svg><use href="#pause"/></svg></button>
+          <div id="lives" class="lives" aria-label="3 lives"><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg></div>
+        </div>
+      </div>
+      <div class="preview" aria-hidden="true">
+        <i class="sample first"><img src="assets/bowl.svg" alt=""></i>
+        <i class="sample second"><img src="assets/bowl.svg" alt=""></i>
+        <i class="sample third"><img src="assets/bowl.svg" alt=""></i>
+        <i class="glint g1">✦</i><i class="glint g2">✦</i><i class="glint g3">✧</i>
+      </div>
+      <div id="drops" aria-hidden="true"></div>
+      <div id="player" aria-hidden="true"><img src="assets/catcher.webp" alt="" draggable="false"></div>
+      <div id="panel" class="panel">
+        <div class="title-line"><svg class="sprig" viewBox="0 0 30 32"><use href="#sprig"/></svg><h1 id="title">Ricefall</h1><svg class="sprig" viewBox="0 0 30 32"><use href="#sprig"/></svg></div>
+        <p id="message">Catch falling rice bowls with DeepSeek Girl.</p>
+        <button id="action" class="action"><svg><use href="#play"/></svg><span>Start game</span></button>
+      </div>
+      <span id="announcement" class="sr" role="status"></span>
+    </section>
+    <footer>
+      <span class="hint"><svg><use href="#move"/></svg><span class="touch-hint">Drag left or right to move</span><span class="keyboard-hint">Drag or use the arrow keys to move</span></span>
+      <button id="credits-open" class="text-button">Credits</button>
+    </footer>
+  </main>
+  <dialog id="credits">
+    <h2>Credits</h2>
+    <p>Original whale girl by 上善无形. DeepSeek maid design by ZipZipPipe, from <a href="https://www.bilibili.com/video/BV1tE9XBbErS/">《大AI和小AI们》</a>.</p>
+    <p>The catcher sprite adapts the <a href="https://github.com/shuaizenge/ai-girls/tree/main/characters/deepseek">AI Girls artwork</a> with a new pose and tray. The character artwork and adaptation are shared under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</p>
+    <form method="dialog"><button class="action">Close</button></form>
+  </dialog>
+</body>
+</html>
