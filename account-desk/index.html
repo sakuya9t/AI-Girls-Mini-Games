@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#263a33">
+<title>Account Desk · AI Girls Arcade</title>
+<link rel="stylesheet" href="style.css">
+<script src="cases.js" defer></script><script src="game.js" defer></script>
+</head>
+<body>
+<header><div><span aria-hidden="true" class="brandmark">✳</span> Account Management</div><button id="credits" class="utility">Credits</button></header>
+<main>
+<section id="lobby" aria-labelledby="cover-title">
+  <div class="cover">
+    <div class="introduction"><p class="kicker">Anthropic · Fictional review desk</p>
+      <h1 id="cover-title">Account<br><em>Desk.</em></h1>
+      <p>Work a four-file shift with Claude. Read the records, interview each account holder, then stamp your decision.</p>
+    </div>
+    <figure class="badge"><div class="clip"></div><div class="photo"><img src="assets/claude.webp" alt="Claude Girl in her ivory and rust-colored dress"></div><figcaption><small>REVIEW OFFICER</small><strong>Claude</strong></figcaption></figure>
+  </div>
+  <div class="setup">
+    <p class="rule"><strong>Desk rule</strong> Ban accounts with a verified current sign-in from mainland China. Allow all others. Every account, map and record in this simulation is fictional.</p>
+    <fieldset><legend>Choose a shift</legend><div class="options">
+      <label><input type="radio" name="level" value="easy" checked><span><b>Easy</b><small>IP &amp; clock records</small></span></label>
+      <label><input type="radio" name="level" value="hard"><span><b>Hard</b><small>Cross-check the exhibits</small></span></label>
+    </div></fieldset>
+    <button class="primary" id="start">Clock in <span aria-hidden="true">→</span></button>
+  </div>
+</section>
+<section id="shift" hidden aria-label="Review shift"></section>
+</main>
+<dialog id="credit-dialog" aria-labelledby="credits-title"><h2 id="credits-title">Credits</h2><p>A fictional account-review game featuring Claude Girl. Character art by ZipZipPipe, from <a href="https://www.bilibili.com/video/BV1tE9XBbErS/">《大AI和小AI们》</a>, via <a href="https://github.com/shuaizenge/ai-girls/tree/main/characters/claude">AI Girls</a>.</p><form method="dialog"><button class="primary">Close</button></form></dialog>
+</body></html>
