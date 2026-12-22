@@ -44,6 +44,7 @@ img{display:block;pointer-events:none;user-select:none;-webkit-user-select:none}
 .day b{font-size:20px}
 .day em{font-style:normal;font-size:14px;color:var(--soft)}
 button.day{background:var(--orange);color:#fff;box-shadow:0 4px 0 #a5441b}
+li+li>button.day{margin-top:10px}
 button.day:active{transform:translateY(3px);box-shadow:0 1px 0 #a5441b}
 button.day em{font-weight:900;color:#fff}
 .day.later{color:var(--soft);border-bottom:1px solid var(--line);border-radius:0}
@@ -106,6 +107,7 @@ li:last-child>.day{border:0}
 .speaker{display:inline-block;margin-right:7px;color:#9fd0ee;font-weight:900}
 .speaker:empty{display:none}
 .subtitle.ke .speaker{color:#ff9f63}
+.subtitle.other .speaker{color:#b9d98a}
 .more{position:absolute;right:8px;bottom:6px;font-size:12px;color:var(--lamp);opacity:0}
 .ready .more{opacity:1;animation:nod .8s infinite}
 @keyframes nod{50%{transform:translateY(3px)}}
@@ -125,6 +127,8 @@ li:last-child>.day{border:0}
 .logpaper{position:absolute;left:3%;top:26cqh;width:21%;height:min(30cqh,31cqw);padding:7px 6px;display:flex;flex-direction:column;gap:6px;background:#fffdf4;box-shadow:0 3px 7px #2a140a66;transform:rotate(-4deg);font-size:13px;text-align:left}
 .logpaper i{height:3px;border-radius:2px;background:#d8c8ae}
 .logpaper i:last-child{width:60%}
+.two-papers .logpaper{top:23cqh;height:min(17cqh,25cqw);gap:5px}
+.two-papers .paypaper{top:42cqh;left:4.5%;transform:rotate(3deg)}
 .logpaper.in{animation:printed .5s ease-out}
 @keyframes printed{from{transform:translateY(-22cqh);clip-path:inset(100% 0 0)}}
 .folder{position:absolute;left:26.5%;top:24cqh;height:min(33cqh,33.6cqw);aspect-ratio:561/389;container-type:size;filter:drop-shadow(0 5px 5px #2a140a66);transition:transform .22s;z-index:1}
@@ -164,7 +168,7 @@ li:last-child>.day{border:0}
 /* 拿到眼前的纸 */
 .sheet{position:absolute;z-index:4;left:3.5%;right:3.5%;top:12px;bottom:calc(env(safe-area-inset-bottom) + 122px);display:flex;flex-direction:column;animation:pick .18s ease-out}
 @keyframes pick{from{transform:translateY(24px) scale(.94);opacity:.3}}
-.tabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tabs{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
 .tabs button{min-height:40px;border-radius:9px 9px 0 0;background:#d99a5c;font-weight:900;font-size:15px;color:#4a2a18}
 .tabs .on{background:var(--paper)}
 .page{flex:1;min-height:0;overflow-y:auto;padding:8px 14px 46px;background:var(--paper);box-shadow:0 8px 20px #2a140a88;overscroll-behavior:contain}
@@ -182,7 +186,7 @@ li:last-child>.day{border:0}
 .ring path{fill:none;stroke:#e2352b;stroke-width:3;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0}
 .circled .ring path{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset .32s ease-out}
 .said{padding:7px 0;border-bottom:1px solid var(--line);font-size:16px}
-.said b{margin-right:8px;color:#2d6d94}.said.ke b{color:#c2501c}
+.said b{margin-right:8px;color:#2d6d94}.said.ke b{color:#c2501c}.said.other b{color:#5b7a24}
 .quote{position:relative;display:inline;padding:6px 4px;font-weight:900;text-align:left;border-bottom:2px dotted #c98a5b}
 .chips{display:flex;gap:6px;margin-bottom:4px}
 .chips button{flex:1 1 auto;min-height:38px;padding:4px 8px;border-radius:9px;background:#f0dfc0;font-size:14px}
@@ -328,13 +332,14 @@ dialog::backdrop{background:#1f0d05b3}
 /* 窄屏：老款小手机 */
 @container app (max-width:374px){
   .subtitle{font-size:14.5px;padding-right:20px}
-  .value{font-size:15px}
+  .value,.value.flat{font-size:15px}
   .chips{gap:3px}
   .chips button{min-width:37px;padding:4px 1px;font-size:12.5px;white-space:nowrap}
   .page-file{padding-right:88px}
   .photo{width:66px}
   .page-file .row{grid-template-columns:5em 1fr}
-  .page-file .key,.page-log .key{font-size:13px}
-  .page-log .row{grid-template-columns:4.6em 1fr}
+  .page-file .key,.page-log .key,.page-pay .key{font-size:13px}
+  .page-log .row,.page-pay .row{grid-template-columns:4.6em 1fr}
+  .tabs{gap:3px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

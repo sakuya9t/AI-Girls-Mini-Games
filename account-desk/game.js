@@ -4,9 +4,10 @@
   const app = $('app'), desk = $('desk');
   const wait = ms => new Promise(done => setTimeout(done, ms));
   const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const kept = {}; // 隐私模式下存不进浏览器，至少关掉页面之前还记得
   const store = {
-    get(key) { try { return localStorage.getItem('xiaoke-' + key); } catch { return null; } },
-    set(key, value) { try { localStorage.setItem('xiaoke-' + key, value); } catch { /* 隐私模式下不保存 */ } }
+    get(key) { try { return localStorage.getItem('xiaoke-' + key) ?? kept[key] ?? null; } catch { return kept[key] ?? null; } },
+    set(key, value) { kept[key] = String(value); try { localStorage.setItem('xiaoke-' + key, value); } catch { /* 只留在 kept 里 */ } }
   };
 
   // ---------- 声音 ----------
@@ -14,6 +15,7 @@
   function wake() {
     if (!audio) { const Ctx = window.AudioContext || window.webkitAudioContext; if (Ctx) audio = new Ctx(); }
     if (audio && audio.state === 'suspended') audio.resume();
+    playMusic();
   }
   function tone(freq, length, {type = 'sine', gain = .12, at = 0, to = freq} = {}) {
     if (muted || !audio) return;
@@ -22,16 +24,18 @@
     vol.gain.setValueAtTime(gain, t); vol.gain.exponentialRampToValueAtTime(.0001, t + length);
     osc.connect(vol).connect(audio.destination); osc.start(t); osc.stop(t + length);
   }
-  function hiss(length, cutoff, gain = .2, at = 0) {
+  function hiss(length, cutoff, gain = .2, at = 0, pass = 'lowpass') {
     if (muted || !audio) return;
     const t = audio.currentTime + at, size = Math.ceil(audio.sampleRate * length), buffer = audio.createBuffer(1, size, audio.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < size; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / size) ** 2;
     const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), vol = audio.createGain();
-    src.buffer = buffer; filter.type = 'lowpass'; filter.frequency.value = cutoff; vol.gain.value = gain;
+    src.buffer = buffer; filter.type = pass; filter.frequency.value = cutoff; vol.gain.value = gain;
     src.connect(filter).connect(vol).connect(audio.destination); src.start(t);
   }
   const sfx = {
+    click() { hiss(.018, 2600, .5, 0, 'bandpass'); tone(1500, .022, {type: 'triangle', to: 620, gain: .09}); tone(230, .055, {to: 120, gain: .16, at: .004}); }, // 按下一颗键帽
+    tap() { hiss(.012, 3400, .2, 0, 'bandpass'); tone(980, .02, {type: 'triangle', to: 560, gain: .035}); }, // 翻台词，点得勤，所以轻
     ring() { [0, .16].forEach(at => { tone(880, .14, {gain: .07, at}); tone(1109, .14, {gain: .05, at}); }); },
     accept() { tone(520, .1, {gain: .1}); tone(780, .16, {gain: .1, at: .09}); },
     paper() { hiss(.16, 3600, .16); },
@@ -47,6 +51,61 @@
     good() { tone(660, .12, {gain: .1}); tone(990, .24, {gain: .1, at: .1}); },
     bad() { tone(196, .2, {type: 'square', gain: .06}); tone(156, .34, {type: 'square', gain: .06, at: .18}); }
   };
+  // ---------- 音乐 ----------
+  // 全程只有一首，24 小节循环。文件头尾各多留了半秒重叠，所以从 from 起、每 length 秒转一圈，听不出接口。
+  const MUSIC = {file: 'assets/bgm.mp3', from: .5, length: 60.48, gain: .2, rush: 1.12};
+  let music, rate = 1;
+  async function playMusic() {
+    if (music || muted || !audio) return;
+    music = {};
+    if (location.protocol === 'file:') { // 直接双击打开时读不进音频数据，换普通播放器，循环处会有一点停顿
+      music.tag = new Audio(MUSIC.file); music.tag.loop = true; music.tag.preservesPitch = false;
+      return mix();
+    }
+    try {
+      const reply = await fetch(MUSIC.file);
+      if (!reply.ok) throw new Error(reply.status);
+      const src = audio.createBufferSource(), vol = audio.createGain();
+      src.buffer = await audio.decodeAudioData(await reply.arrayBuffer());
+      src.loop = true; src.loopStart = MUSIC.from; src.loopEnd = MUSIC.from + MUSIC.length;
+      vol.gain.value = 0;
+      src.connect(vol).connect(audio.destination); src.start(0, MUSIC.from);
+      Object.assign(music, {src, vol}); mix();
+    } catch { setTimeout(() => { music = null; }, 5000); } // 没下载成，过一会儿再点到时重试
+  }
+  function mix() {
+    if (!music) return;
+    const {tag, src, vol} = music;
+    if (tag) {
+      tag.volume = MUSIC.gain; tag.playbackRate = rate;
+      if (muted || document.hidden) tag.pause(); else tag.play().catch(() => {});
+    } else if (src) {
+      vol.gain.cancelScheduledValues(audio.currentTime);
+      vol.gain.setTargetAtTime(muted ? 0 : MUSIC.gain, audio.currentTime, muted ? .02 : .4);
+      src.playbackRate.setTargetAtTime(rate, audio.currentTime, .15);
+    }
+  }
+  function pace(next) { if (rate !== next) { rate = next; mix(); } }
+  function duck() { // 盖章的一瞬间让一让
+    if (!music || !music.vol || muted) return;
+    const {gain} = music.vol, t = audio.currentTime;
+    gain.cancelScheduledValues(t); gain.setTargetAtTime(MUSIC.gain * .2, t, .015); gain.setTargetAtTime(MUSIC.gain, t + .45, .3);
+  }
+
+  let played = 0;
+  for (const [name, play] of Object.entries(sfx)) sfx[name] = () => { played++; play(); };
+  // 按钮一律有键帽声；圈线索、盖章这些本来就有声音的不再叠加，没声音的补上
+  const KEYS = '.big, .plain, .day, .leave, .tabs button, .chips button, .put-down, .hud-mute, .ask';
+  document.addEventListener('click', event => {
+    const node = event.target.closest('button, summary, a');
+    if (!node) return;
+    wake();
+    const before = played, key = node.matches(KEYS); // 页签点完会重建，先认好
+    setTimeout(() => {
+      if (node.id === 'tap') sfx.tap();
+      else if (key || played === before) sfx.click();
+    });
+  }, true);
   function buzz(pattern) { if (!muted && navigator.vibrate) navigator.vibrate(pattern); }
   function paintMute() {
     document.querySelectorAll('[data-mute]').forEach(button => {
@@ -65,6 +124,7 @@
   }
   function show(id) {
     for (const scene of app.querySelectorAll('.scene')) scene.hidden = scene.id !== id;
+    pace(id === 'shift' && survival() ? MUSIC.rush : 1); // 生存模式同一首，快一点
   }
   const FACES = ['calm', 'doubt', 'moved', 'fluster', 'sorry', 'relief'];
   function setFace(node, mood) {
@@ -115,10 +175,11 @@
   }
 
   // ---------- 一局的状态 ----------
-  // run.mode：monday 按固定顺序来 5 位；endless 从题库里抽，错三次结束；survival 一句话一题，限时，错一次结束。
+  // run.mode：monday、tuesday 按固定顺序来 5 位；endless 从题库里抽，错三次结束；survival 一句话一题，限时，错一次结束。
   let run, S = null;
-  const endless = () => run.mode === 'endless', survival = () => run.mode === 'survival';
-  const manual = () => endless() ? ENDLESS.manual : MONDAY.manual;
+  const DAYS = {monday: MONDAY, tuesday: TUESDAY};
+  const endless = () => run.mode === 'endless', survival = () => run.mode === 'survival', today = () => DAYS[run.mode];
+  const manual = () => (today() || ENDLESS).manual;
   function newRun(mode) { run = {mode, index: 0, score: 0, misses: 0, results: [], deck: [], round: 0, side: {}, before: Number(store.get(mode + '-best')) || 0}; }
 
   // 周一的五位加班时多一行网络类型，也不再带引导
@@ -155,6 +216,7 @@
 
   // ---------- 对话 ----------
   let advance = null;
+  const speakerOf = line => line.who === 'ke' ? '小克' : line.name || S.c.short || S.c.name; // 镜头外的人自带名字
   async function say(lines, panel) {
     const tap = $('tap'), subtitle = $('subtitle');
     hideCoach();
@@ -162,9 +224,9 @@
     for (const line of lines) {
       const text = plain(line.text), out = $('line');
       if (S) S.talk.push(line);
-      const ke = line.who === 'ke';
-      $('speaker').textContent = ke ? '小克' : S.c.short || S.c.name;
-      subtitle.classList.toggle('ke', ke);
+      const ke = line.who === 'ke', other = line.who === 'other';
+      $('speaker').textContent = speakerOf(line);
+      subtitle.classList.toggle('ke', ke); subtitle.classList.toggle('other', other);
       subtitle.classList.remove('ready');
       $('selfview').classList.toggle('speaking', ke);
       if (ke) setFace($('face'), line.mood);
@@ -173,7 +235,7 @@
       advance = () => { skip = true; };
       while (shown < text.length && !skip) {
         out.textContent = text.slice(0, ++shown);
-        if (shown % 3 === 1) tone(ke ? 620 : 330, .03, {type: 'triangle', gain: .025});
+        if (shown % 3 === 1) tone(ke ? 620 : other ? 470 : 330, .03, {type: 'triangle', gain: .035});
         await wait(28);
       }
       out.textContent = text;
@@ -191,13 +253,14 @@
   function setPanel(panel) {
     $('picture').style.backgroundPositionY = $('picture-gray').style.backgroundPositionY = panel ? '100%' : '0%';
   }
+  const imageOf = id => `url(assets/${window.XIAOKE_ART[id].file || id}.webp)`; // file：同一张画面换个人物编号再用
   function crop(node, id, box, ratio) {
     // 从来电画面里截一小块，用作档案照片和线索缩略图；ratio 是显示框的宽高比，画面单格为 3:2
     let [x, y, w, h] = box;
     const now = w * 1.5 / h;
     if (now > ratio) { const fit = h * ratio / 1.5; x += (w - fit) / 2; w = fit; }
     else { const fit = w * 1.5 / ratio; y += (h - fit) / 2; h = fit; }
-    node.style.backgroundImage = `url(assets/${id}.webp)`;
+    node.style.backgroundImage = imageOf(id);
     node.style.backgroundSize = `${10000 / w}% ${20000 / h}%`;
     node.style.backgroundPosition = `${x / (100 - w) * 100}% ${(y / 2) / (100 - h / 2) * 100}%`;
   }
@@ -284,7 +347,7 @@
   }
 
   // ---------- 桌上的纸 ----------
-  const TABS = {file: '档案', log: '登录', talk: '通话', manual: '手册'};
+  const TABS = {file: '档案', log: '登录', pay: '支付', talk: '通话', manual: '手册'};
   function circle() {
     return '<svg class="ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M58 4C26 0 3 8 3 20s24 17 50 16 45-7 44-18S70 3 40 5"/></svg>';
   }
@@ -302,7 +365,7 @@
     sfx.paper();
     $('sheet').hidden = false;
     const tabs = $('tabs'), page = $('page');
-    tabs.replaceChildren(...Object.entries(TABS).map(([key, name]) => {
+    tabs.replaceChildren(...Object.entries(TABS).filter(([key]) => key !== 'pay' || S.c.pay).map(([key, name]) => {
       const button = el('button', key === tab ? 'on' : '', name);
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-selected', String(key === tab));
@@ -312,7 +375,7 @@
     }));
     page.className = 'page page-' + tab;
     page.replaceChildren();
-    if (tab === 'file' || tab === 'log') {
+    if (tab === 'file' || tab === 'log' || tab === 'pay') {
       if (tab === 'file') {
         const photo = el('span', 'photo');
         crop(photo, S.c.id, window.XIAOKE_ART[S.c.id].photo, .8);
@@ -331,7 +394,7 @@
     } else if (tab === 'talk') {
       for (const line of S.talk) {
         const row = el('p', 'said ' + line.who);
-        row.append(el('b', '', line.who === 'ke' ? '小克' : S.c.short || S.c.name));
+        row.append(el('b', '', speakerOf(line)));
         line.text.split(/(\[\[\w+\|.+?\]\])/).forEach(part => {
           const quote = part.match(/^\[\[(\w+)\|(.+)\]\]$/);
           row.append(quote ? clueButton(quote[1], quote[2], 'quote') : document.createTextNode(part));
@@ -423,7 +486,7 @@
     $('console').classList.add('dim');
     if (!S.pins.length && !S.hinted) {
       S.hinted = true;
-      $('speaker').textContent = '小克'; $('subtitle').classList.add('ke');
+      $('speaker').textContent = '小克'; $('subtitle').classList.remove('other'); $('subtitle').classList.add('ke');
       $('line').textContent = COMMON.noBasis; setFace($('face'), 'doubt');
     }
     return true;
@@ -481,7 +544,7 @@
     const [x, y] = boxCenter(), ban = kind === 'ban';
     hold(kind, x, y - 30); await wait(150);
     hold(kind, x, y + 2); await wait(110);
-    sfx.stamp(); buzz(ban ? [60, 40, 90] : 50);
+    sfx.stamp(); duck(); buzz(ban ? [60, 40, 90] : 50);
     const imprint = $('imprint');
     imprint.className = 'imprint ' + kind; imprint.textContent = ban ? '封' : '放'; imprint.hidden = false;
     app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
@@ -510,7 +573,7 @@
     } else {
       await say(c.onPass, panels.pass);
       await say(correct ? c.kePass : COMMON.wrongPass);
-      showCall('<b>通话已结束</b>', 'ended');
+      showCall(`<b>${(correct && c.hangup) || '通话已结束'}</b>`, 'ended');
     }
     $('spots').replaceChildren();
 
@@ -523,7 +586,7 @@
     verdict({correct, solid, points, counted, c, ban});
   }
   function verdict({correct, solid, points, counted, c, ban}) {
-    const box = $('verdict'), over = run.misses >= 3, last = !endless() && run.index === MONDAY.cases.length - 1;
+    const box = $('verdict'), over = run.misses >= 3, last = today() && run.index === today().cases.length - 1;
     box.className = 'verdict ' + (correct ? 'right' : 'wrong');
     box.replaceChildren();
     if (correct) {
@@ -558,10 +621,10 @@
     node.className = 'call ' + kind; node.innerHTML = html; node.hidden = false;
   }
   function paintHud() {
-    const box = $('warnings');
-    box.classList.toggle('hearts', !(run.mode === 'monday'));
-    $('hud-day').textContent = {monday: '周一', endless: '无尽', survival: '生存'}[run.mode];
-    if (run.mode !== 'monday') {
+    const box = $('warnings'), day = today();
+    box.classList.toggle('hearts', !day);
+    $('hud-day').textContent = day ? day.day : endless() ? '无尽' : '生存';
+    if (!day) {
       const hearts = survival() ? 1 : 3, left = hearts - run.misses;
       $('hud-progress').textContent = `第 ${run.index + 1} 位`;
       box.setAttribute('aria-label', `还剩 ${left} 颗红心`);
@@ -569,24 +632,24 @@
       box.innerHTML = [0, 1, 2].slice(0, hearts).map(i => `<svg viewBox="0 0 24 22" class="${i < left ? 'full' : i === left && !$('verdict').hidden ? 'lost' : ''}"><path d="M12 20.5C5 15.4 1.5 11.6 1.5 7.4 1.5 4.2 4 1.8 7 1.8c2 0 3.9 1.1 5 2.9 1.1-1.8 3-2.9 5-2.9 3 0 5.5 2.4 5.5 5.6 0 4.2-3.5 8-10.5 13.1z"/></svg>`).join('');
       return;
     }
-    $('hud-progress').textContent = `第 ${run.index + 1} 位 / 共 ${MONDAY.cases.length} 位`;
+    $('hud-progress').textContent = `第 ${run.index + 1} 位 / 共 ${day.cases.length} 位`;
     box.setAttribute('aria-label', `失误 ${run.misses} 次，满 3 次重来`);
     box.replaceChildren(...[0, 1, 2].map(i => el('i', i < run.misses ? 'on' : '')));
   }
   function call() {
-    const c = endless() ? draw() : MONDAY.cases[run.index];
+    const c = endless() ? draw() : today().cases[run.index];
     $('verdict').hidden = true;
     S = {c, pins: [], rounds: 2, asked: new Set(), found: [], talk: [], seen: {}, sheet: null, manual: 0, held: null, busy: true, ready: false,
       onScreen: id => Boolean(window.XIAOKE_ART[c.id].spots[id])};
     show('shift'); dress(); paintHud();
-    for (const id of ['picture', 'picture-gray']) $(id).style.backgroundImage = `url(assets/${c.id}.webp)`;
+    for (const id of ['picture', 'picture-gray']) $(id).style.backgroundImage = imageOf(c.id);
     $('picture-gray').classList.remove('on');
     setPanel(0);
     $('spots').replaceChildren(); $('found').replaceChildren();
     $('pins').classList.remove('filed'); $('console').classList.remove('dim');
-    $('sheet').hidden = $('folder').hidden = $('logpaper').hidden = $('imprint').hidden = true;
-    $('folder').classList.remove('waiting', 'in'); $('logpaper').classList.remove('in');
-    $('speaker').textContent = ''; $('line').textContent = ''; $('subtitle').classList.remove('ke', 'ready');
+    $('sheet').hidden = $('folder').hidden = $('logpaper').hidden = $('paypaper').hidden = $('imprint').hidden = true;
+    $('folder').classList.remove('waiting', 'in'); $('logpaper').classList.remove('in'); $('paypaper').classList.remove('in');
+    $('speaker').textContent = ''; $('line').textContent = ''; $('subtitle').classList.remove('ke', 'other', 'ready');
     setFace($('face'), 'calm');
     $('feed').classList.add('off');
     crop($('folder-photo'), c.id, window.XIAOKE_ART[c.id].photo, .8);
@@ -606,6 +669,11 @@
       sfx.print();
       $('logpaper').hidden = false; $('logpaper').classList.add('in');
       await wait(calmMotion ? 0 : 450);
+      if (c.pay) {
+        sfx.print();
+        $('paypaper').hidden = false; $('paypaper').classList.add('in');
+        await wait(calmMotion ? 0 : 450);
+      }
       $('folder').hidden = false; $('folder').classList.add('in');
       buildSpots();
       S.busy = false; S.ready = true; refresh();
@@ -619,6 +687,7 @@
     $('shift').classList.toggle('fast', survival());
     $('quick').hidden = $('timer').hidden = !survival();
     $('feed').hidden = $('subtitle').hidden = survival();
+    desk.classList.toggle('two-papers', Boolean(S.c.pay));
   }
   function drawLine() {
     if (!run.deck.length) {
@@ -637,7 +706,7 @@
     show('shift'); dress(); paintHud();
     $('verdict').hidden = $('call').hidden = $('sheet').hidden = $('imprint').hidden = true;
     $('spots').replaceChildren(); $('found').replaceChildren();
-    $('logpaper').hidden = true; $('folder').hidden = false;
+    $('logpaper').hidden = $('paypaper').hidden = true; $('folder').hidden = false;
     $('folder').classList.remove('waiting', 'in'); void $('folder').offsetWidth; $('folder').classList.add('in');
     $('subtitle').classList.remove('ke', 'ready');
     crop($('folder-photo'), c.id, art.photo, .8);
@@ -703,13 +772,14 @@
   }
   function sprint() { newRun('survival'); S = null; dash(); }
 
-  // ---------- 引导（只在第一位） ----------
+  // ---------- 引导（只在每天的第一位） ----------
   function hideCoach() {
     $('coach').hidden = true;
     document.querySelectorAll('.hint').forEach(node => node.classList.remove('hint'));
   }
   function coach() {
     hideCoach();
+    if (S && S.c.hints) return hints();
     if (!S || !S.c.guided || S.held) return;
     const tab = key => document.querySelector(`[data-tab="${key}"]`), open = Boolean(S.sheet);
     let step;
@@ -724,7 +794,17 @@
     else if (S.rounds === 2) step = [$('ask'), '按这里问他。屏幕里可疑的东西也能点，比如他身后那台空调。'];
     else if (open) step = [$('put-down'), '想好了就放下材料，准备盖章。'];
     else step = [$('stamp-ban'), '把章拖到档案上。封还是放，你来定。'];
-    const [target, text] = step;
+    point(...step);
+  }
+  // 周二起只提醒当天的新东西，看过就不再说
+  function hints() {
+    const {log, pay, solid} = S.c.hints, tab = key => document.querySelector(`[data-tab="${key}"]`), open = Boolean(S.sheet);
+    if (!S.ready || S.busy || S.held) return;
+    if (S.pins.some(id => S.c.clues[id].solid)) return point(open ? $('put-down') : $('stamp-ban'), solid);
+    if (S.sheet === 'log' && !S.seen.manual) return point(tab('manual'), log);
+    if (S.seen.manual && !S.seen.pay) point(open ? tab('pay') : $('paypaper'), pay);
+  }
+  function point(target, text) {
     if (!target) return;
     $('coach').textContent = text; $('coach').hidden = false;
     target.classList.add('hint');
@@ -770,9 +850,10 @@
       } else next();
     };
   }
-  function morning() {
-    newRun('monday');
-    note(MONDAY.note.front, '开始接电话', call, {ke: MONDAY.note.ke, back: MONDAY.note.back});
+  function morning(mode) {
+    newRun(mode);
+    const {front, ke, back} = today().note;
+    note(front, '开始接电话', call, {ke, back});
   }
   function night() {
     newRun('endless');
@@ -782,10 +863,12 @@
     newRun('survival');
     note(SURVIVAL.note.front, '开始接电话', sprint, {ke: SURVIVAL.note.ke, back: SURVIVAL.note.back});
   }
-  function failDay() { S = null; note(MONDAY.failed, '回到今天早上', morning); }
+  function failDay() { S = null; note(today().failed, '回到今天早上', () => morning(run.mode)); }
 
   // ---------- 封面与排班 ----------
-  const WEEK = [['周一', '只看人在哪'], ['周二', 'IP 也会骗人'], ['周三', '半夜最精神'], ['周四', '走两步就到'], ['周五', '只看此刻']];
+  // 第三格是当天的编号，没有就是还没做；前一天下过班，后一天才开门
+  const WEEK = [['周一', '只看人在哪', 'monday'], ['周二', 'IP 也会骗人', 'tuesday'], ['周三', '半夜最精神'], ['周四', '走两步就到'], ['周五', '只看此刻']];
+  const unlocked = mode => { const i = WEEK.findIndex(day => day[2] === mode); return i === 0 || Boolean(store.get(WEEK[i - 1][2] + '-best')); };
   function cover() {
     const top = mode => Number(store.get(mode + '-best')) || 0;
     if (top('endless')) $('endless-best').textContent = `最多审对 ${top('endless')} 位`;
@@ -793,11 +876,11 @@
     show('cover');
   }
   function week() {
-    const best = store.get('monday-best');
-    $('week-days').replaceChildren(...WEEK.map(([name, title], i) => {
-      const item = el('li'), row = el(i ? 'span' : 'button', 'day' + (i ? ' later' : ''));
-      row.append(el('b', '', name), el('span', '', title), el('em', '', i ? '敬请期待' : best ? `最高 ${best}` : '去上班'));
-      if (!i) row.onclick = () => { wake(); morning(); };
+    $('week-days').replaceChildren(...WEEK.map(([name, title, mode], i) => {
+      const open = mode && unlocked(mode), best = open && store.get(mode + '-best');
+      const item = el('li'), row = el(open ? 'button' : 'span', 'day' + (open ? '' : ' later'));
+      row.append(el('b', '', name), el('span', '', title), el('em', '', !mode ? '敬请期待' : !open ? `上完${WEEK[i - 1][0]}解锁` : best ? `最高 ${best}` : '去上班'));
+      if (open) row.onclick = () => { wake(); morning(mode); };
       item.append(row);
       return item;
     }));
@@ -806,7 +889,7 @@
 
   // ---------- 下班 ----------
   function rank({mode, right}) {
-    if (mode === 'monday') return right === 5 ? '准点下班' : '勉强下班';
+    if (DAYS[mode]) return right === 5 ? '准点下班' : '勉强下班';
     return (mode === 'survival' ? SURVIVAL : ENDLESS).ranks.find(([least]) => right >= least)[1];
   }
   function best(key, value) {
@@ -844,20 +927,16 @@
     S = null;
     const box = $('result');
     show('result');
-    box.replaceChildren(...{monday: mondayResult, endless: endlessResult, survival: survivalResult}[run.mode]());
+    box.replaceChildren(...(today() ? dayResult : endless() ? endlessResult : survivalResult)());
     box.scrollTop = 0;
   }
-  function mondayResult() {
-    const {results, score} = run;
+  function dayResult() {
+    const {results, score, mode} = run, {day, closing, tomorrow, cases} = today();
     const right = results.filter(r => r.correct).length, solid = results.filter(r => r.solid).length;
     const wronged = results.some(r => !r.correct && r.ban), missed = results.some(r => !r.correct && !r.ban);
-    const banned = results.filter(r => r.ban).length;
-    const words = ['零', '一', '两', '三', '四', '五'];
-    const [mood, line] = wronged ? ['sorry', '有一封信，我读了三遍。']
-      : missed ? ['moved', '今天大家都夸我好说话。为什么呢？']
-      : ['relief', `今天封了${words[banned]}个人。没有一个跟我说再见。`];
+    const [mood, line] = wronged ? ['sorry', closing.wronged] : missed ? ['moved', closing.missed] : ['relief', closing.all];
     const total = el('p', 'score');
-    total.append(el('b', '', String(score)), document.createTextNode(` / 750　判对 ${right} 位，铁证 ${solid} 份，最高 ${best('monday-best', score)}`));
+    total.append(el('b', '', String(score)), document.createTextNode(` / ${cases.length * 150}　判对 ${right} 位，铁证 ${solid} 份，最高\u00a0${best(mode + '-best', score)}`));
     const list = el('ol', 'ledger');
     for (const r of results) {
       const row = el('li', r.correct ? '' : 'miss');
@@ -865,15 +944,18 @@
       list.append(row);
     }
     const miss = results.filter(r => !r.correct).pop();
-    const card = {mode: 'monday', right, score, solid, mood, last: miss && miss.c.id, wronged: Boolean(miss && miss.ban)};
-    return [speech('周一 · 下班', mood, line), total, list, mailbox(results),
+    const card = {mode, right, score, solid, mood, last: miss && miss.c.id, wronged: Boolean(miss && miss.ban)};
+    const [name, , next] = WEEK[WEEK.findIndex(row => row[2] === mode) + 1] || [];
+    const after = next ? [`去上${name}的班`, () => morning(next)] : ['回到排班表', week];
+    return [speech(day + ' · 下班', mood, line), total, list, mailbox(results),
       button('big', '分享战绩', () => share(card)),
-      button('plain', '看看明天的便签', () => note(MONDAY.tomorrow, '回到排班表', week)),
-      button('plain', '再上一次周一', morning)];
+      button('plain', '看看明天的便签', () => note(tomorrow, ...after)),
+      button('plain', `再上一次${day}`, () => morning(mode)),
+      button('plain', '回到排班表', week)];
   }
   function tally({mode, right}) {
     const title = el('div', 'rank'), count = el('p');
-    count.append('审对 ', el('b', '', String(right)), mode === 'monday' ? ' / 5 位' : ' 位');
+    count.append('审对 ', el('b', '', String(right)), DAYS[mode] ? ' / 5 位' : ' 位');
     title.append(count, el('span', 'seal', rank({mode, right})));
     return title;
   }
@@ -924,13 +1006,13 @@
   }
 
   // ---------- 分享 ----------
-  const nameOf = id => (POOL.find(c => c.id === id) || {}).name;
+  const nameOf = id => ([...POOL, ...Object.values(DAYS).flatMap(day => day.cases)].find(c => c.id === id) || {}).name;
   function verse({mode, last, wronged, quit, late}) {
     if (quit) return '红心没扣完，自己先下班了。';
     if (late) return '最后一位，没来得及盖章。';
-    if (!last) return mode === 'monday' ? '一个都没判错。' : '';
+    if (!last) return DAYS[mode] ? '一个都没判错。' : '';
     const name = nameOf(last).replace(/^(?=[A-Za-z])/, ' ').replace(/([A-Za-z])$/, '$1 '); // 西文名字两边留空
-    return (mode === 'monday' ? '可惜' : '最后') + (wronged ? `误封了${name.trimEnd()}。` : `被${name}骗过去了。`);
+    return (DAYS[mode] ? '可惜' : '最后') + (wronged ? `误封了${name.trimEnd()}。` : `被${name}骗过去了。`);
   }
   function share(card) {
     wake();
@@ -938,8 +1020,8 @@
   }
   // 别人分享的链接：index.html?m=endless&n=12&s=1650&x=wang&k=b
   function guest(card) {
-    const [name, words, join, start] = {
-      monday: ['周一', '这位同事刚下班。明天的班还空着，您能来吗？', '我也来上班', morning],
+    const day = DAYS[card.mode], ready = day && unlocked(card.mode);
+    const [name, words, join, start] = day ? [day.day, ready ? '这位同事刚下班。明天的班还空着，您能来吗？' : '这位同事刚下班。新人都从周一上起，您能来吗？', '我也来上班', () => morning(ready ? card.mode : 'monday')] : {
       endless: ['无尽模式', '这位同事刚下班。电话还在响，您能来顶一会儿吗？', '我来顶班', night],
       survival: ['生存模式', '这位同事刚下班。每题十秒，错一次就走人。您来试试？', '我来试试', rush]
     }[card.mode];
@@ -958,13 +1040,14 @@
   $('start-survival').onclick = () => { wake(); rush(); };
   $('week-back').onclick = cover;
   $('credits').onclick = () => $('credits-dialog').showModal();
-  document.querySelectorAll('[data-mute]').forEach(button => button.onclick = () => { muted = !muted; store.set('muted', muted ? '1' : '0'); wake(); paintMute(); });
+  document.querySelectorAll('[data-mute]').forEach(button => button.onclick = () => { muted = !muted; store.set('muted', muted ? '1' : '0'); wake(); mix(); paintMute(); });
   $('folder').onclick = event => {
     event.stopPropagation();
     if (S && S.held) return press(S.held);
     openSheet('file');
   };
   $('logpaper').onclick = () => openSheet('log');
+  $('paypaper').onclick = () => openSheet('pay');
   $('book').onclick = () => { if (S && S.ready) openSheet('manual'); };
   $('subtitle').onclick = () => { if (S && S.ready && !S.busy) openSheet('talk'); };
   $('put-down').onclick = closeSheet;
@@ -973,7 +1056,7 @@
     if (S && S.held && !S.busy && !event.target.closest('.stamp, .folder')) putBack();
   });
   addEventListener('resize', () => { if (S) { rest(); coach(); } });
-  document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+  document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); if (music && music.tag) mix(); });
   paintMute();
   const card = XIAOKE_SHARE.read(location.search, id => Boolean(nameOf(id)));
   card ? guest(card) : cover();

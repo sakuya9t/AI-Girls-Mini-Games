@@ -3,7 +3,7 @@
 const XIAOKE_SHARE = (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const MODES = {monday: {name: '普通模式 · 周一', most: 5}, endless: {name: '无尽模式', most: 999}, survival: {name: '生存模式', most: 999}};
+  const MODES = {monday: {name: '普通模式 · 周一', most: 5}, tuesday: {name: '普通模式 · 周二', most: 5}, endless: {name: '无尽模式', most: 999}, survival: {name: '生存模式', most: 999}};
   const KINDS = {b: 'ban', p: 'pass', q: 'quit', t: 'late'};
   const points = ({mode, score}) => mode === 'survival' ? `平均 ${(score / 10).toFixed(1)} 秒盖一个章` : `${score} 分`;
 
@@ -68,7 +68,7 @@ const XIAOKE_SHARE = (() => {
     let x = 44;
     x += text('审对', x, TOP + 134, 50, '#3b2620') + 16;
     x += text(String(card.right), x, TOP + 142, 128, '#e06a32') + 16;
-    text(card.mode === 'monday' ? '/ 5 位' : '位', x, TOP + 134, 50, '#3b2620');
+    text(MODES[card.mode].most === 5 ? '/ 5 位' : '位', x, TOP + 134, 50, '#3b2620');
     text(card.verse, 44, TOP + 214, 40, '#3b2620', {most: room});
     text(points(card), 44, TOP + 268, 32, '#7d5a48');
     text('同人虚构作品', 44, H - 22, 22, '#a98a72', {weight: 500});
