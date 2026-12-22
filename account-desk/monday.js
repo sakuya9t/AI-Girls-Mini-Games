@@ -4,6 +4,19 @@
 const u = text => ({who: 'user', text});
 const k = (mood, text) => ({who: 'ke', mood, text});
 
+// 两个模式共用的台词
+const COMMON = {
+  face: [k('calm', '长相不能当证据。不过您今天气色不错。')],
+  nation: [k('calm', '国籍只能说明您从哪里来，不能说明您现在在哪。')],
+  unrelated: [u('……这两个有关系吗？'), k('fluster', '没有。非常抱歉，是我想多了。')],
+  repeated: [k('calm', '这个您已经说明过了，谢谢。')],
+  nothing: [k('calm', '我还没想好要问什么……')],
+  spent: [k('sorry', '已经问过两次了，再问就不礼貌了。')],
+  noBasis: '依据栏还空着……就这样盖吗？',
+  wrongBan: [k('sorry', '非常抱歉……')],
+  wrongPass: [k('relief', '感谢您的配合，祝您使用愉快。')]
+};
+
 const MONDAY = {
   day: '周一',
   note: {
@@ -23,17 +36,6 @@ const MONDAY = {
     {title: '时区', text: ['UTC+8 包括中国大陆、新加坡、澳大利亚珀斯等地。', '设备时间可以手动修改，不能单独定案。']},
     {title: 'AI 用户', text: ['以服务器所在地为准。', '冒充他人，不归本部门管。']}
   ],
-  common: {
-    face: [k('calm', '长相不能当证据。不过您今天气色不错。')],
-    nation: [k('calm', '国籍只能说明您从哪里来，不能说明您现在在哪。')],
-    unrelated: [u('……这两个有关系吗？'), k('fluster', '没有。非常抱歉，是我想多了。')],
-    repeated: [k('calm', '这个您已经说明过了，谢谢。')],
-    nothing: [k('calm', '我还没想好要问什么……')],
-    spent: [k('sorry', '已经问过两次了，再问就不礼貌了。')],
-    noBasis: '依据栏还空着……就这样盖吗？',
-    wrongBan: [k('sorry', '非常抱歉……')],
-    wrongPass: [k('relief', '感谢您的配合，祝您使用愉快。')]
-  },
   cases: [
     {
       id: 'mike', name: 'Mike', ban: true, guided: true,
@@ -167,7 +169,7 @@ const MONDAY = {
       },
       onPass: [u('谢谢。Kevin 也谢谢你。')], kePass: [k('relief', '也请代我向 Kevin 问好。')],
       onBan: [u('就因为时区？！')],
-      warning: '误封。珀斯当地就是 UTC+8，见手册第 2 页。',
+      warning: '误封。珀斯当地就是 UTC+8，见手册“时区”页。',
       right: '珀斯当地就是 UTC+8，她人在澳大利亚。',
       mail: {
         good: ['明信片', '来自：罗特尼斯岛', '正面是 Kevin 的自拍。'],

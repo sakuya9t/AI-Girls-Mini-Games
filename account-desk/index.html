@@ -8,6 +8,10 @@
 <link rel="stylesheet" href="style.css">
 <script src="art.js" defer></script>
 <script src="monday.js" defer></script>
+<script src="callers.js" defer></script>
+<script src="survival.js" defer></script>
+<script src="https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js" async></script>
+<script src="share.js" defer></script>
 <script src="game.js" defer></script>
 </head>
 <body>
@@ -20,13 +24,25 @@
       <p>嘴上道歉，手上封号</p>
     </div>
     <div class="cover-actions">
-      <button class="big" id="start">周一，开始上班</button>
+      <div class="modes">
+        <button class="big mode" id="start-normal"><b>普通模式</b><small>周一到周五</small></button>
+        <button class="big mode endless" id="start-endless"><b>无尽模式</b><small id="endless-best">三颗红心</small></button>
+        <button class="big mode survival" id="start-survival"><b>生存模式</b><small id="survival-best">每题十秒，错一次下班</small></button>
+      </div>
       <div class="cover-row">
         <button class="plain" id="credits">制作人员</button>
         <button class="plain" data-mute>声音：开</button>
       </div>
       <p class="fine">同人虚构作品，与 Anthropic 及其他公司无关</p>
     </div>
+  </section>
+
+  <section id="week" class="scene week" hidden aria-labelledby="week-title">
+    <div class="week-paper">
+      <h2 id="week-title">本周排班</h2>
+      <ol id="week-days"></ol>
+    </div>
+    <button class="plain" id="week-back">回到封面</button>
   </section>
 
   <section id="memo" class="scene memo" hidden aria-label="便签">
@@ -49,11 +65,16 @@
           <div class="picture gray" id="picture-gray"></div>
           <div id="spots"></div>
         </div>
+        <div class="quick" id="quick" hidden>
+          <span class="caller"><span class="avatar" id="quick-photo"></span><b id="quick-name"></b><small>语音通话</small></span>
+          <p class="claim" id="quick-line" aria-live="assertive"></p>
+        </div>
         <div class="flash" id="flash"></div>
         <div class="call" id="call"></div>
         <div class="selfview" id="selfview"><span class="face" id="face"></span><i>小克</i></div>
       </div>
       <button class="subtitle" id="subtitle" aria-live="polite"><span class="speaker" id="speaker"></span><span id="line"></span><span class="more" aria-hidden="true">▼</span></button>
+      <div class="timer" id="timer" role="timer" aria-label="剩余时间" hidden><b id="timer-left"></b><span><i id="timer-bar"></i></span></div>
     </div>
 
     <div class="desk" id="desk">
@@ -91,13 +112,23 @@
 
   <section id="result" class="scene result" hidden aria-label="下班结算"></section>
 
+  <section id="guest" class="scene result guest" hidden aria-label="别人的战绩"></section>
+
   <button id="tap" hidden aria-label="继续对话"></button>
 </main>
 
+<dialog id="share-dialog" aria-labelledby="share-title">
+  <h2 id="share-title">分享战绩</h2>
+  <img id="poster" class="poster" alt="">
+  <p id="share-tip" role="status"></p>
+  <div class="share-actions" id="share-actions"></div>
+  <button class="plain" id="share-close">关闭</button>
+</dialog>
+
 <dialog id="credits-dialog" aria-labelledby="credits-title">
   <h2 id="credits-title">制作人员</h2>
-  <p>《小克封号》是同人虚构作品，人物、账号和记录均为虚构，与 Anthropic、OpenAI、DeepSeek 及其他公司无关。</p>
-  <p>小克（Claude 娘）的角色设计：<a href="https://www.pixiv.net/artworks/148186519">ZipZipPipe《AI娘化》</a>。</p>
+  <p>《小克封号》是同人虚构作品，人物、账号和记录均为虚构，与 Anthropic、OpenAI、DeepSeek、xAI、月之暗面、阿里巴巴及其他公司无关。</p>
+  <p>小克（Claude 娘）、Grok 娘、Kimi 娘和千问娘的角色设计：<a href="https://www.pixiv.net/artworks/148186519">ZipZipPipe《AI娘化》</a>。</p>
   <p>鲸鱼娘的原始角色：<a href="https://space.bilibili.com/4456176">上善无形</a>；DeepSeek 设计，以及她这身行头所模仿的 GPT 娘：<a href="https://www.pixiv.net/artworks/148186519">ZipZipPipe</a>。本作画面为改编，按 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans">CC BY-NC-SA 4.0</a> 使用，不可商用。</p>
   <p>参考素材来自 <a href="https://github.com/shuaizenge/ai-girls">AI 娘素材库</a>，游戏画面由 GPT Image 生成。字体为资源圆体，采用 SIL OFL 1.1 许可。</p>
   <form method="dialog"><button class="big">关闭</button></form>

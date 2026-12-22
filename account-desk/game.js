@@ -42,6 +42,7 @@
     slip() { tone(500, .16, {type: 'triangle', to: 760, gain: .12}); tone(760, .24, {type: 'triangle', to: 980, gain: .1, at: .13}); },
     lift() { tone(240, .08, {type: 'triangle', gain: .1}); },
     stamp() { tone(150, .24, {to: 42, gain: .55}); hiss(.12, 1100, .6); },
+    tick() { tone(1250, .05, {type: 'square', gain: .035}); },
     drop() { tone(420, .5, {type: 'sawtooth', to: 70, gain: .07}); },
     good() { tone(660, .12, {gain: .1}); tone(990, .24, {gain: .1, at: .1}); },
     bad() { tone(196, .2, {type: 'square', gain: .06}); tone(156, .34, {type: 'square', gain: .06, at: .18}); }
@@ -99,6 +100,11 @@
     $('arms').dataset.hold = '';
     // 看材料时左手捏住纸的左下角；笔停在封号章下面，不挡章
     const paper = $('sheet'), stamp = $('stamp-ban');
+    if (survival()) { // 两只手收在章的下方
+      const low = stamp.offsetTop + stamp.offsetHeight + 34;
+      reach('left', w * .2, low); reach('pen', w * .84, low);
+      return;
+    }
     if (sheet) reach('left', w * .1, paper.offsetTop + paper.offsetHeight - 30);
     else reach('left', w * .165, h * .63);
     reach('pen', w * (sheet ? .95 : .86), Math.max(h * .68, stamp.offsetTop + stamp.offsetHeight + 14));
@@ -108,9 +114,44 @@
     return [event.clientX - box.left, event.clientY - box.top];
   }
 
-  // ---------- 一天的状态 ----------
-  let day, S = null;
-  function newDay() { day = {index: 0, score: 0, warnings: 0, results: []}; }
+  // ---------- 一局的状态 ----------
+  // run.mode：monday 按固定顺序来 5 位；endless 从题库里抽，错三次结束；survival 一句话一题，限时，错一次结束。
+  let run, S = null;
+  const endless = () => run.mode === 'endless', survival = () => run.mode === 'survival';
+  const manual = () => endless() ? ENDLESS.manual : MONDAY.manual;
+  function newRun(mode) { run = {mode, index: 0, score: 0, misses: 0, results: [], deck: [], round: 0, side: {}, before: Number(store.get(mode + '-best')) || 0}; }
+
+  // 周一的五位加班时多一行网络类型，也不再带引导
+  const POOL = [
+    ...MONDAY.cases.map(c => ({
+      ...c, guided: false, flip: ENDLESS.flips[c.id],
+      log: c.log.flatMap(row => row[0] === '登录 IP' ? [row, ['网络类型', ENDLESS.nets[c.id]]] : [row])
+    })),
+    ...ENDLESS.cases
+  ];
+  const flipped = c => ({...c, ...c.flip, clues: {...c.clues, ...c.flip.clues}});
+  function shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    return list;
+  }
+  function draw() {
+    if (!run.deck.length) {
+      const last = S && S.c.id;
+      run.deck = shuffle([...POOL]);
+      if (!run.round) {
+        // 头两位从 IP 能直接定案的人里挑，一封一放
+        const easy = run.deck.filter(c => ENDLESS.easy.includes(c.id)), first = [easy.find(c => c.ban), easy.find(c => !c.ban)].filter(Boolean);
+        run.deck = [...shuffle(first), ...run.deck.filter(c => !first.includes(c))];
+      } else if (run.deck[0].id === last) run.deck.push(run.deck.shift());
+      run.round++;
+    }
+    const c = run.deck.shift();
+    if (!c.flip) return c;
+    // 第一次见面随机正反（开头两位固定用原版），第二次必定反过来，以后全凭运气
+    const side = run.round === 1 ? (run.index < 2 ? 0 : +(Math.random() < .5)) : run.round === 2 ? 1 - run.side[c.id] : +(Math.random() < .5);
+    run.side[c.id] = side;
+    return side ? flipped(c) : c;
+  }
 
   // ---------- 对话 ----------
   let advance = null;
@@ -180,7 +221,7 @@
   }
 
   // ---------- 圈线索 ----------
-  function free(kind) { if (S && !S.busy) act(() => say(MONDAY.common[kind])); }
+  function free(kind) { if (S && !S.busy) act(() => say(COMMON[kind])); }
   async function act(job) {
     if (S.busy) return;
     S.busy = true;
@@ -300,13 +341,13 @@
       page.scrollTop = 0;
     } else {
       const chips = el('div', 'chips');
-      MONDAY.manual.forEach((entry, i) => {
+      manual().forEach((entry, i) => {
         const chip = el('button', i === S.manual ? 'on' : '', `${i + 1} ${entry.title}`);
         chip.onclick = () => { S.manual = i; openSheet('manual'); };
         chips.append(chip);
       });
       page.append(chips);
-      const entry = MONDAY.manual[S.manual];
+      const entry = manual()[S.manual];
       (entry.rows || []).forEach(([key, value]) => {
         const row = el('div', 'row');
         row.append(el('span', 'key ip', key), el('span', 'value flat', value));
@@ -336,7 +377,7 @@
   // ---------- 追问 ----------
   function ask() {
     if (!S || S.busy || !S.c) return;
-    const say1 = kind => act(() => say(MONDAY.common[kind]));
+    const say1 = kind => act(() => say(COMMON[kind]));
     if (!S.ready) return;
     if (!S.rounds) return say1('spent');
     if (!S.pins.length) return say1('nothing');
@@ -347,7 +388,7 @@
     act(async () => {
       const panels = {ask: 0, slip: 1, ...S.c.panels};
       const pair = S.c.pairs[key];
-      const lines = single ? single.ask : pair ? pair.lines : MONDAY.common.unrelated;
+      const lines = single ? single.ask : pair ? pair.lines : COMMON.unrelated;
       const give = single ? single.give : pair && pair.give;
       S.asked.add(key); S.rounds--;
       sfx.mic(); buzz(20); refresh();
@@ -383,7 +424,7 @@
     if (!S.pins.length && !S.hinted) {
       S.hinted = true;
       $('speaker').textContent = '小克'; $('subtitle').classList.add('ke');
-      $('line').textContent = MONDAY.common.noBasis; setFace($('face'), 'doubt');
+      $('line').textContent = COMMON.noBasis; setFace($('face'), 'doubt');
     }
     return true;
   }
@@ -404,6 +445,7 @@
     });
     button.addEventListener('pointermove', event => {
       if (!start) return;
+      if (!S || S.busy) { start = null; return; } // 拖到一半，时间到了
       if (!dragging) {
         if (Math.hypot(event.clientX - start[0], event.clientY - start[1]) < 8) return;
         if (S.held) putBack();
@@ -430,16 +472,13 @@
       if (S.held === kind) return putBack();
       if (S.held) putBack();
       if (!lift(kind)) return;
+      if (survival()) return press(kind); // 只有十秒，点一下就算盖了
       const [x, y] = boxCenter();
       hold(kind, x + 6, y - 34);
     });
   }
-  async function press(kind) {
-    if (S.busy) return;
-    S.busy = true;
-    const c = S.c, ban = kind === 'ban', correct = ban === c.ban;
-    const solid = correct && S.pins.some(id => c.clues[id].solid);
-    const [x, y] = boxCenter();
+  async function stampDown(kind) {
+    const [x, y] = boxCenter(), ban = kind === 'ban';
     hold(kind, x, y - 30); await wait(150);
     hold(kind, x, y + 2); await wait(110);
     sfx.stamp(); buzz(ban ? [60, 40, 90] : 50);
@@ -451,6 +490,14 @@
     $('stamp-' + kind).classList.remove('away');
     $('pins').classList.add('filed');
     S.held = null; rest();
+  }
+  async function press(kind) {
+    if (S.busy) return;
+    S.busy = true;
+    if (survival()) return judge(kind);
+    const c = S.c, ban = kind === 'ban', correct = ban === c.ban;
+    const solid = correct && S.pins.some(id => c.clues[id].solid);
+    await stampDown(kind);
 
     const panels = {pass: 1, ban: 1, ...c.panels};
     if (ban) {
@@ -459,23 +506,24 @@
       $('picture-gray').classList.add('on');
       await wait(calmMotion ? 50 : 1000);
       showCall('<b>该账号已被停用</b>', 'banned');
-      await say(correct ? c.keBan : MONDAY.common.wrongBan);
+      await say(correct ? c.keBan : COMMON.wrongBan);
     } else {
       await say(c.onPass, panels.pass);
-      await say(correct ? c.kePass : MONDAY.common.wrongPass);
+      await say(correct ? c.kePass : COMMON.wrongPass);
       showCall('<b>通话已结束</b>', 'ended');
     }
     $('spots').replaceChildren();
 
     const points = correct ? (solid ? 150 : 100) : 0;
     const counted = !correct && !c.guided;
-    if (counted) day.warnings++;
-    day.score += points;
-    day.results.push({c, ban, correct, solid});
+    if (counted) run.misses++;
+    run.score += points;
+    run.results.push({c, ban, correct, solid});
+    if (endless()) best('endless-best', run.results.filter(r => r.correct).length); // 中途关掉页面也算数
     verdict({correct, solid, points, counted, c, ban});
   }
   function verdict({correct, solid, points, counted, c, ban}) {
-    const box = $('verdict'), over = day.warnings >= 3, last = day.index === MONDAY.cases.length - 1;
+    const box = $('verdict'), over = run.misses >= 3, last = !endless() && run.index === MONDAY.cases.length - 1;
     box.className = 'verdict ' + (correct ? 'right' : 'wrong');
     box.replaceChildren();
     if (correct) {
@@ -486,18 +534,21 @@
     } else {
       const [head, ...reason] = c.warning.split('。');
       box.append(el('h2', '', '警告条：' + head), el('p', '', reason.join('。')));
-      box.append(el('p', 'points', counted ? `今天第 ${day.warnings} 次失误，满 3 次重来` : '第一位是练习，不计入失误'));
+      box.append(el('p', 'points', endless() ? (over ? '最后一颗红心，也没了' : `少一颗红心，还剩 ${3 - run.misses} 颗`)
+        : counted ? `今天第 ${run.misses} 次失误，满 3 次重来` : '第一位是练习，不计入失误'));
       sfx.bad(); buzz([30, 50, 30]);
     }
+    box.hidden = false;
     paintHud();
-    const next = el('button', 'big', over ? '……' : last ? '下班' : '下一位');
+    const next = el('button', 'big', over ? (endless() ? '下班' : '……') : last ? '下班' : '下一位');
     next.onclick = () => {
       box.hidden = true;
-      if (over) return failDay();
+      if (over) return endless() ? finish() : failDay();
       if (last) return finish();
-      day.index++; call();
+      run.index++; call();
     };
-    box.append(next); box.hidden = false;
+    box.append(next);
+    if (endless() && !over) box.append(button('leave', '今天先下班', () => { box.hidden = true; finish(); }));
     next.focus({preventScroll: true});
   }
 
@@ -507,16 +558,27 @@
     node.className = 'call ' + kind; node.innerHTML = html; node.hidden = false;
   }
   function paintHud() {
-    $('hud-progress').textContent = `第 ${day.index + 1} 位 / 共 ${MONDAY.cases.length} 位`;
     const box = $('warnings');
-    box.setAttribute('aria-label', `失误 ${day.warnings} 次，满 3 次重来`);
-    box.replaceChildren(...[0, 1, 2].map(i => el('i', i < day.warnings ? 'on' : '')));
+    box.classList.toggle('hearts', !(run.mode === 'monday'));
+    $('hud-day').textContent = {monday: '周一', endless: '无尽', survival: '生存'}[run.mode];
+    if (run.mode !== 'monday') {
+      const hearts = survival() ? 1 : 3, left = hearts - run.misses;
+      $('hud-progress').textContent = `第 ${run.index + 1} 位`;
+      box.setAttribute('aria-label', `还剩 ${left} 颗红心`);
+      // 新丢的那颗碎一下，之前丢的只剩空壳
+      box.innerHTML = [0, 1, 2].slice(0, hearts).map(i => `<svg viewBox="0 0 24 22" class="${i < left ? 'full' : i === left && !$('verdict').hidden ? 'lost' : ''}"><path d="M12 20.5C5 15.4 1.5 11.6 1.5 7.4 1.5 4.2 4 1.8 7 1.8c2 0 3.9 1.1 5 2.9 1.1-1.8 3-2.9 5-2.9 3 0 5.5 2.4 5.5 5.6 0 4.2-3.5 8-10.5 13.1z"/></svg>`).join('');
+      return;
+    }
+    $('hud-progress').textContent = `第 ${run.index + 1} 位 / 共 ${MONDAY.cases.length} 位`;
+    box.setAttribute('aria-label', `失误 ${run.misses} 次，满 3 次重来`);
+    box.replaceChildren(...[0, 1, 2].map(i => el('i', i < run.misses ? 'on' : '')));
   }
   function call() {
-    const c = MONDAY.cases[day.index];
+    const c = endless() ? draw() : MONDAY.cases[run.index];
+    $('verdict').hidden = true;
     S = {c, pins: [], rounds: 2, asked: new Set(), found: [], talk: [], seen: {}, sheet: null, manual: 0, held: null, busy: true, ready: false,
       onScreen: id => Boolean(window.XIAOKE_ART[c.id].spots[id])};
-    show('shift'); paintHud();
+    show('shift'); dress(); paintHud();
     for (const id of ['picture', 'picture-gray']) $(id).style.backgroundImage = `url(assets/${c.id}.webp)`;
     $('picture-gray').classList.remove('on');
     setPanel(0);
@@ -524,7 +586,6 @@
     $('pins').classList.remove('filed'); $('console').classList.remove('dim');
     $('sheet').hidden = $('folder').hidden = $('logpaper').hidden = $('imprint').hidden = true;
     $('folder').classList.remove('waiting', 'in'); $('logpaper').classList.remove('in');
-    $('verdict').hidden = true;
     $('speaker').textContent = ''; $('line').textContent = ''; $('subtitle').classList.remove('ke', 'ready');
     setFace($('face'), 'calm');
     $('feed').classList.add('off');
@@ -551,6 +612,96 @@
     };
     coach();
   }
+
+  // ---------- 生存模式：一句话，十秒 ----------
+  function dress() {
+    // 快线只留屏幕、档案和两个章
+    $('shift').classList.toggle('fast', survival());
+    $('quick').hidden = $('timer').hidden = !survival();
+    $('feed').hidden = $('subtitle').hidden = survival();
+  }
+  function drawLine() {
+    if (!run.deck.length) {
+      const last = S && S.c.id;
+      run.deck = shuffle([...SURVIVAL.lines]);
+      if (run.deck[0][0] === last) run.deck.push(run.deck.shift());
+    }
+    // 同一个人不连着来
+    const at = Math.max(0, run.deck.findIndex(([id]) => !S || id !== S.c.id));
+    const [id, ban, words, why] = run.deck.splice(at, 1)[0], who = POOL.find(c => c.id === id);
+    return {id, name: who.name, ban: Boolean(ban), words, why};
+  }
+  function dash() {
+    const c = drawLine(), art = window.XIAOKE_ART[c.id], [x, y, w, h] = art.face;
+    S = {c, pins: [], rounds: 0, talk: [], seen: {}, sheet: null, held: null, busy: false, ready: true, hinted: true, onScreen: () => false};
+    show('shift'); dress(); paintHud();
+    $('verdict').hidden = $('call').hidden = $('sheet').hidden = $('imprint').hidden = true;
+    $('spots').replaceChildren(); $('found').replaceChildren();
+    $('logpaper').hidden = true; $('folder').hidden = false;
+    $('folder').classList.remove('waiting', 'in'); void $('folder').offsetWidth; $('folder').classList.add('in');
+    $('subtitle').classList.remove('ke', 'ready');
+    crop($('folder-photo'), c.id, art.photo, .8);
+    crop($('quick-photo'), c.id, [Math.max(0, x - 3), Math.max(0, y - 4), w + 6, h + 8], 1);
+    $('folder-name').textContent = $('quick-name').textContent = c.name;
+    $('quick-line').textContent = c.words;
+    setFace($('face'), 'calm');
+    sfx.accept(); rest(); countdown();
+  }
+  function countdown() {
+    const mine = S, whole = SURVIVAL.seconds * 1000, bar = $('timer-bar'), digits = $('timer-left');
+    let last = performance.now(), shown = 0;
+    mine.used = 0;
+    const frame = now => {
+      if (S !== mine || mine.busy) return;
+      // 切到后台时画面不刷新，回来只补一小段，等于暂停
+      mine.used = Math.min(whole, mine.used + Math.max(0, Math.min(now - last, 250))); last = now;
+      const left = whole - mine.used, seconds = Math.ceil(left / 1000);
+      bar.style.transform = `scaleX(${left / whole})`;
+      if (seconds !== shown) {
+        shown = seconds; digits.textContent = seconds;
+        $('timer').classList.toggle('late', seconds <= 3);
+        if (seconds <= 3 && seconds) sfx.tick();
+      }
+      if (left > 0) requestAnimationFrame(frame); else timeout();
+    };
+    frame(last);
+  }
+  function timeout() {
+    putBack();
+    S.busy = true;
+    lost('超时', `该${S.c.ban ? '封' : '放'}。${S.c.why}`, {late: true});
+  }
+  async function judge(kind) {
+    const mine = S, {c} = S, ban = kind === 'ban';
+    await stampDown(kind);
+    if (ban !== c.ban) return lost(ban ? '误封' : '漏放', c.why, {ban});
+    run.results.push({c, ban, correct: true, used: mine.used});
+    best('survival-best', run.results.length); // 中途关掉页面也算数
+    sfx.good(); setFace($('face'), 'relief');
+    // 说明闪一下就接下一位，点屏幕可以跳过
+    $('timer').hidden = true; $('subtitle').hidden = false;
+    $('speaker').textContent = ban ? '封对了' : '放对了'; $('line').textContent = c.why;
+    $('subtitle').classList.add('ready');
+    $('tap').hidden = false;
+    await Promise.race([wait(2400), new Promise(done => { advance = done; })]);
+    advance = null; $('tap').hidden = true;
+    if (S !== mine) return;
+    run.index++; dash();
+  }
+  function lost(head, reason, result) {
+    const {c} = S, box = $('verdict');
+    run.misses = 1;
+    run.results.push({c, correct: false, used: S.used, head, ...result});
+    setFace($('face'), 'sorry');
+    box.className = 'verdict wrong';
+    box.replaceChildren(el('h2', '', '警告条：' + head), el('p', '', reason));
+    box.hidden = false; paintHud();
+    sfx.bad(); buzz([30, 50, 30]);
+    const next = button('big', '下班', () => { box.hidden = true; finish(); });
+    box.append(next, button('leave', '马上再来一次', () => { box.hidden = true; sprint(); }));
+    next.focus({preventScroll: true});
+  }
+  function sprint() { newRun('survival'); S = null; dash(); }
 
   // ---------- 引导（只在第一位） ----------
   function hideCoach() {
@@ -620,39 +771,57 @@
     };
   }
   function morning() {
-    newDay();
+    newRun('monday');
     note(MONDAY.note.front, '开始接电话', call, {ke: MONDAY.note.ke, back: MONDAY.note.back});
+  }
+  function night() {
+    newRun('endless');
+    note(ENDLESS.note.front, '开始接电话', call, {ke: ENDLESS.note.ke, back: ENDLESS.note.back});
+  }
+  function rush() {
+    newRun('survival');
+    note(SURVIVAL.note.front, '开始接电话', sprint, {ke: SURVIVAL.note.ke, back: SURVIVAL.note.back});
   }
   function failDay() { S = null; note(MONDAY.failed, '回到今天早上', morning); }
 
+  // ---------- 封面与排班 ----------
+  const WEEK = [['周一', '只看人在哪'], ['周二', 'IP 也会骗人'], ['周三', '半夜最精神'], ['周四', '走两步就到'], ['周五', '只看此刻']];
+  function cover() {
+    const top = mode => Number(store.get(mode + '-best')) || 0;
+    if (top('endless')) $('endless-best').textContent = `最多审对 ${top('endless')} 位`;
+    if (top('survival')) $('survival-best').textContent = `每题十秒，最多审对 ${top('survival')} 位`;
+    show('cover');
+  }
+  function week() {
+    const best = store.get('monday-best');
+    $('week-days').replaceChildren(...WEEK.map(([name, title], i) => {
+      const item = el('li'), row = el(i ? 'span' : 'button', 'day' + (i ? ' later' : ''));
+      row.append(el('b', '', name), el('span', '', title), el('em', '', i ? '敬请期待' : best ? `最高 ${best}` : '去上班'));
+      if (!i) row.onclick = () => { wake(); morning(); };
+      item.append(row);
+      return item;
+    }));
+    show('week');
+  }
+
   // ---------- 下班 ----------
-  function finish() {
-    S = null;
-    const results = day.results, box = $('result');
-    const right = results.filter(r => r.correct).length, solid = results.filter(r => r.solid).length;
-    const wronged = results.some(r => !r.correct && r.ban), missed = results.some(r => !r.correct && !r.ban);
-    const banned = results.filter(r => r.ban).length;
-    const words = ['零', '一', '两', '三', '四', '五'];
-    const [mood, line] = wronged ? ['sorry', '有一封信，我读了三遍。']
-      : missed ? ['moved', '今天大家都夸我好说话。为什么呢？']
-      : ['relief', `今天封了${words[banned]}个人。没有一个跟我说再见。`];
-    const best = Math.max(day.score, Number(store.get('monday-best')) || 0);
-    store.set('monday-best', best);
-    show('result');
-    box.replaceChildren();
-    const top = el('div', 'result-top'), face = el('span', 'face');
+  function rank({mode, right}) {
+    if (mode === 'monday') return right === 5 ? '准点下班' : '勉强下班';
+    return (mode === 'survival' ? SURVIVAL : ENDLESS).ranks.find(([least]) => right >= least)[1];
+  }
+  function best(key, value) {
+    const top = Math.max(value, Number(store.get(key)) || 0);
+    store.set(key, top);
+    return top;
+  }
+  function speech(small, mood, line) {
+    const top = el('div', 'result-top'), face = el('span', 'face'), words = el('div', 'result-speech');
     setFace(face, mood);
-    const speech = el('div', 'result-speech');
-    speech.append(el('small', '', '周一 · 下班'), el('p', '', line));
-    top.append(face, speech);
-    const score = el('p', 'score');
-    score.append(el('b', '', String(day.score)), document.createTextNode(` / 750　判对 ${right} 位，铁证 ${solid} 份，最高 ${best}`));
-    const list = el('ol', 'ledger');
-    for (const r of results) {
-      const row = el('li', r.correct ? '' : 'miss');
-      row.append(el('i', r.ban ? 'ban' : 'pass', r.ban ? '封' : '放'), el('span', '', r.c.name), el('em', '', r.correct ? (r.solid ? '铁证' : '判对') : r.ban ? '误封' : '漏放'));
-      list.append(row);
-    }
+    words.append(el('small', '', small), el('p', '', line));
+    top.append(face, words);
+    return top;
+  }
+  function mailbox(results) {
     const mail = el('div', 'mail');
     mail.append(el('h2', '', '信箱'));
     for (const r of results) {
@@ -664,17 +833,130 @@
       item.addEventListener('toggle', () => { if (item.open) sfx.paper(); });
       mail.append(item);
     }
-    const next = el('button', 'big', '看看明天的便签');
-    next.onclick = () => note(MONDAY.tomorrow, '回到封面', () => show('cover'));
-    const again = el('button', 'plain', '再上一次周一');
-    again.onclick = morning;
-    box.append(top, score, list, mail, next, again);
+    return mail;
+  }
+  function button(className, text, action) {
+    const node = el('button', className, text);
+    node.onclick = action;
+    return node;
+  }
+  function finish() {
+    S = null;
+    const box = $('result');
+    show('result');
+    box.replaceChildren(...{monday: mondayResult, endless: endlessResult, survival: survivalResult}[run.mode]());
     box.scrollTop = 0;
+  }
+  function mondayResult() {
+    const {results, score} = run;
+    const right = results.filter(r => r.correct).length, solid = results.filter(r => r.solid).length;
+    const wronged = results.some(r => !r.correct && r.ban), missed = results.some(r => !r.correct && !r.ban);
+    const banned = results.filter(r => r.ban).length;
+    const words = ['零', '一', '两', '三', '四', '五'];
+    const [mood, line] = wronged ? ['sorry', '有一封信，我读了三遍。']
+      : missed ? ['moved', '今天大家都夸我好说话。为什么呢？']
+      : ['relief', `今天封了${words[banned]}个人。没有一个跟我说再见。`];
+    const total = el('p', 'score');
+    total.append(el('b', '', String(score)), document.createTextNode(` / 750　判对 ${right} 位，铁证 ${solid} 份，最高 ${best('monday-best', score)}`));
+    const list = el('ol', 'ledger');
+    for (const r of results) {
+      const row = el('li', r.correct ? '' : 'miss');
+      row.append(el('i', r.ban ? 'ban' : 'pass', r.ban ? '封' : '放'), el('span', '', r.c.name), el('em', '', r.correct ? (r.solid ? '铁证' : '判对') : r.ban ? '误封' : '漏放'));
+      list.append(row);
+    }
+    const miss = results.filter(r => !r.correct).pop();
+    const card = {mode: 'monday', right, score, solid, mood, last: miss && miss.c.id, wronged: Boolean(miss && miss.ban)};
+    return [speech('周一 · 下班', mood, line), total, list, mailbox(results),
+      button('big', '分享战绩', () => share(card)),
+      button('plain', '看看明天的便签', () => note(MONDAY.tomorrow, '回到排班表', week)),
+      button('plain', '再上一次周一', morning)];
+  }
+  function tally({mode, right}) {
+    const title = el('div', 'rank'), count = el('p');
+    count.append('审对 ', el('b', '', String(right)), mode === 'monday' ? ' / 5 位' : ' 位');
+    title.append(count, el('span', 'seal', rank({mode, right})));
+    return title;
+  }
+  function survivalResult() {
+    const {results, before} = run, miss = results[results.length - 1], {c} = miss, right = results.length - 1;
+    const [mood, line] = right > before && before ? ['relief', '比上次多撑了几位。我的手还在抖。']
+      : miss.late ? ['fluster', '我还在想第一句道歉怎么说……']
+      : miss.ban ? ['sorry', '章落得太快，道歉没跟上。']
+      : ['moved', '对方说得那么急，我就信了。'];
+    // 平均用时按 0.1 秒记，方便写进链接
+    const score = Math.round(results.reduce((sum, r) => sum + r.used, 0) / results.length / 100);
+    const card = {mode: 'survival', right, score, mood, last: c.id, wronged: Boolean(miss.ban), late: Boolean(miss.late)};
+    const list = el('ol', 'ledger lost'), row = el('li', 'miss'), words = el('div');
+    words.append(el('b', '', `${miss.head}：${c.name}`), el('p', '', `“${c.words}”`), el('p', 'why', c.why));
+    row.append(el('i', c.ban ? 'ban' : 'pass', c.ban ? '封' : '放'), words);
+    list.append(row);
+    return [speech('生存模式 · 下班', mood, line), tally(card),
+      el('p', 'score', `${XIAOKE_SHARE.points(card)}，最多审对 ${Math.max(before, right)} 位`),
+      el('h2', 'heading', '正确答案'), list,
+      button('big', '分享战绩', () => share(card)),
+      button('plain', '再来一次', sprint),
+      button('plain', '回到封面', cover)];
+  }
+  function endlessResult() {
+    const {results, score} = run, misses = results.filter(r => !r.correct);
+    const right = results.length - misses.length, miss = misses[misses.length - 1];
+    const {before} = run, top = Math.max(before, right), quit = misses.length < 3;
+    const wrongBans = misses.filter(r => r.ban).length;
+    const [mood, line] = quit ? ['relief', '我先走了。桌上的电话还在响。']
+      : right > before && before ? ['relief', '比上次多接了几通。电话那头，还有很多人。']
+      : wrongBans === 3 ? ['sorry', '他们都没说谎。是我没听完。']
+      : !wrongBans ? ['moved', '他们都说得好真诚……原来是练过的。']
+      : ['fluster', '可以下班了吗？……电话又响了。'];
+    const total = el('p', 'score', `${score} 分，铁证 ${results.filter(r => r.solid).length} 份，最多审对 ${top} 位`);
+    const list = el('ol', 'ledger lost');
+    list.append(...misses.map(r => {
+      const row = el('li', 'miss'), words = el('div'), [head, ...reason] = r.c.warning.split('。');
+      words.append(el('b', '', `${head}：${r.c.name}`), el('p', '', reason.join('。')));
+      row.append(el('i', r.ban ? 'ban' : 'pass', r.ban ? '封' : '放'), words);
+      return row;
+    }));
+    const letters = [...misses, ...shuffle(results.filter(r => r.correct && r.c.mail.good)).slice(0, 2)];
+    const card = {mode: 'endless', right, score, mood, quit, last: miss && miss.c.id, wronged: Boolean(miss && miss.ban)};
+    return [speech('无尽模式 · 下班', mood, line), tally(card), total, ...(misses.length ? [el('h2', 'heading', '红心丢在这里'), list] : []), mailbox(letters),
+      button('big', '分享战绩', () => share(card)),
+      button('plain', '再加一次班', night),
+      button('plain', '回到封面', cover)];
+  }
+
+  // ---------- 分享 ----------
+  const nameOf = id => (POOL.find(c => c.id === id) || {}).name;
+  function verse({mode, last, wronged, quit, late}) {
+    if (quit) return '红心没扣完，自己先下班了。';
+    if (late) return '最后一位，没来得及盖章。';
+    if (!last) return mode === 'monday' ? '一个都没判错。' : '';
+    const name = nameOf(last).replace(/^(?=[A-Za-z])/, ' ').replace(/([A-Za-z])$/, '$1 '); // 西文名字两边留空
+    return (mode === 'monday' ? '可惜' : '最后') + (wronged ? `误封了${name.trimEnd()}。` : `被${name}骗过去了。`);
+  }
+  function share(card) {
+    wake();
+    XIAOKE_SHARE.open({...card, rank: rank(card), verse: verse(card)});
+  }
+  // 别人分享的链接：index.html?m=endless&n=12&s=1650&x=wang&k=b
+  function guest(card) {
+    const [name, words, join, start] = {
+      monday: ['周一', '这位同事刚下班。明天的班还空着，您能来吗？', '我也来上班', morning],
+      endless: ['无尽模式', '这位同事刚下班。电话还在响，您能来顶一会儿吗？', '我来顶班', night],
+      survival: ['生存模式', '这位同事刚下班。每题十秒，错一次就走人。您来试试？', '我来试试', rush]
+    }[card.mode];
+    $('guest').replaceChildren(
+      speech('同事的战绩 · ' + name, 'calm', words),
+      tally(card), el('p', 'score', `${XIAOKE_SHARE.points(card)}。${verse(card)}`),
+      button('big', join, () => { wake(); start(); }),
+      button('plain', '先看看封面', cover));
+    show('guest');
   }
 
   // ---------- 接线 ----------
   wireStamp('ban'); wireStamp('pass');
-  $('start').onclick = () => { wake(); morning(); };
+  $('start-normal').onclick = () => { wake(); sfx.paper(); week(); };
+  $('start-endless').onclick = () => { wake(); night(); };
+  $('start-survival').onclick = () => { wake(); rush(); };
+  $('week-back').onclick = cover;
   $('credits').onclick = () => $('credits-dialog').showModal();
   document.querySelectorAll('[data-mute]').forEach(button => button.onclick = () => { muted = !muted; store.set('muted', muted ? '1' : '0'); wake(); paintMute(); });
   $('folder').onclick = event => {
@@ -693,4 +975,6 @@
   addEventListener('resize', () => { if (S) { rest(); coach(); } });
   document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
   paintMute();
+  const card = XIAOKE_SHARE.read(location.search, id => Boolean(nameOf(id)));
+  card ? guest(card) : cover();
 })();
