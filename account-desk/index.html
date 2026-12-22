@@ -3,32 +3,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#263a33">
-<title>账号审核台 · AI 娘游戏厅</title>
+<meta name="theme-color" content="#3a241b">
+<title>小克封号 · AI 娘游戏厅</title>
 <link rel="stylesheet" href="style.css">
-<script src="cases.js" defer></script><script src="game.js" defer></script>
+<script src="art.js" defer></script>
+<script src="monday.js" defer></script>
+<script src="game.js" defer></script>
 </head>
 <body>
-<header><div><span aria-hidden="true" class="brandmark">✳</span> 账号管理部</div><button id="credits" class="utility">制作人员</button></header>
-<main>
-<section id="lobby" aria-labelledby="cover-title">
-  <div class="cover">
-    <div class="introduction"><p class="kicker">Anthropic · 模拟审核台</p>
-      <h1 id="cover-title">账号<br><em>审核台</em></h1>
-      <p>与 Claude 娘一起值班，审核四份档案。查阅登录记录，每位用户最多可问两轮，再决定放行或封禁。</p>
+<main id="app">
+
+  <section id="cover" class="scene" aria-labelledby="title">
+    <img class="cover-art" src="assets/cover.webp" alt="小克坐在办公桌后，一脸抱歉地把红章按在档案上">
+    <div class="cover-title">
+      <h1 id="title">小克封号</h1>
+      <p>嘴上道歉，手上封号</p>
     </div>
-    <figure class="badge"><div class="clip"></div><div class="photo"><img src="assets/claude.webp" alt="身穿象牙白与铁锈红连衣裙的 Claude 娘"></div><figcaption><small>审核员</small><strong>Claude 娘</strong></figcaption></figure>
-  </div>
-  <div class="setup">
-    <p class="rule"><strong>审核规则</strong>经核实，本次登录地点在中国大陆的账号予以封禁，其余放行。游戏中的账号、地图及记录均为虚构。</p>
-    <fieldset><legend>选择班次</legend><div class="options">
-      <label><input type="radio" name="level" value="easy" checked><span><b>简单</b><small>核对 IP 和设备时间</small></span></label>
-      <label><input type="radio" name="level" value="hard"><span><b>困难</b><small>交叉核对多项证据</small></span></label>
-    </div></fieldset>
-    <button class="primary" id="start">开始值班 <span aria-hidden="true">→</span></button>
-  </div>
-</section>
-<section id="shift" hidden aria-label="账号审核班次"></section>
+    <div class="cover-actions">
+      <button class="big" id="start">周一，开始上班</button>
+      <div class="cover-row">
+        <button class="plain" id="credits">制作人员</button>
+        <button class="plain" data-mute>声音：开</button>
+      </div>
+      <p class="fine">同人虚构作品，与 Anthropic 及其他公司无关</p>
+    </div>
+  </section>
+
+  <section id="memo" class="scene memo" hidden aria-label="便签">
+    <div class="memo-paper" id="memo-paper"></div>
+    <div class="memo-ke" id="memo-ke" hidden><span class="face" id="memo-face"></span><p id="memo-line"></p></div>
+    <button class="big" id="memo-next"></button>
+  </section>
+
+  <section id="shift" class="scene" hidden aria-label="审核台">
+    <header class="hud">
+      <b id="hud-day">周一</b><span id="hud-progress"></span>
+      <span class="warnings" id="warnings" role="img"></span>
+      <button class="hud-mute" data-mute aria-label="声音"></button>
+    </header>
+
+    <div class="monitor">
+      <div class="screen" id="screen">
+        <div class="feed" id="feed">
+          <div class="picture" id="picture"></div>
+          <div class="picture gray" id="picture-gray"></div>
+          <div id="spots"></div>
+        </div>
+        <div class="flash" id="flash"></div>
+        <div class="call" id="call"></div>
+        <div class="selfview" id="selfview"><span class="face" id="face"></span><i>小克</i></div>
+      </div>
+      <button class="subtitle" id="subtitle" aria-live="polite"><span class="speaker" id="speaker"></span><span id="line"></span><span class="more" aria-hidden="true">▼</span></button>
+    </div>
+
+    <div class="desk" id="desk">
+      <img class="prop printer" src="assets/printer.webp" alt="">
+      <div class="found" id="found"></div>
+      <button class="prop book" id="book" aria-label="打开审核手册"><img src="assets/book.webp" alt=""><span>手册</span></button>
+      <button class="logpaper" id="logpaper" aria-label="查看登录记录" hidden><b>登录记录</b><i></i><i></i><i></i></button>
+      <button class="folder" id="folder" aria-label="查看档案" hidden>
+        <img src="assets/folder.webp" alt="">
+        <span class="folder-photo" id="folder-photo"></span>
+        <span class="folder-name" id="folder-name"></span>
+        <span class="folder-lines"></span>
+        <span class="folder-box" id="folder-box">判定</span>
+        <span class="imprint" id="imprint" hidden></span>
+      </button>
+      <button class="stamp pass" id="stamp-pass" aria-label="放行章"><img src="assets/stamp-pass.webp" alt="" draggable="false"><span>放行</span></button>
+      <button class="stamp ban" id="stamp-ban" aria-label="封号章"><img src="assets/stamp-ban.webp" alt="" draggable="false"><span>封号</span></button>
+
+      <div class="sheet" id="sheet" hidden>
+        <div class="tabs" id="tabs" role="tablist"></div>
+        <div class="page" id="page"></div>
+        <button class="put-down" id="put-down">放下</button>
+      </div>
+
+      <div class="console" id="console">
+        <div class="pins" id="pins"></div>
+        <button class="ask" id="ask"><span class="lamps" id="lamps" aria-hidden="true"><i></i><i></i></span><b id="ask-label">追问</b><small id="ask-hint"></small></button>
+      </div>
+
+      <div class="arms" id="arms" aria-hidden="true"></div>
+    </div>
+    <div class="verdict" id="verdict" hidden role="status"></div>
+    <div class="coach" id="coach" hidden role="status"></div>
+  </section>
+
+  <section id="result" class="scene result" hidden aria-label="下班结算"></section>
+
+  <button id="tap" hidden aria-label="继续对话"></button>
 </main>
-<dialog id="credit-dialog" aria-labelledby="credits-title"><h2 id="credits-title">制作人员</h2><p>本游戏为虚构的账号审核模拟。Claude 娘的角色画由 ZipZipPipe 绘制，出自<a href="https://www.bilibili.com/video/BV1tE9XBbErS/">《大AI和小AI们》</a>，收录于<a href="https://github.com/shuaizenge/ai-girls/tree/main/characters/claude">AI 娘素材库</a>。</p><form method="dialog"><button class="primary">关闭</button></form></dialog>
-</body></html>
+
+<dialog id="credits-dialog" aria-labelledby="credits-title">
+  <h2 id="credits-title">制作人员</h2>
+  <p>《小克封号》是同人虚构作品，人物、账号和记录均为虚构，与 Anthropic、OpenAI、DeepSeek 及其他公司无关。</p>
+  <p>小克（Claude 娘）的角色设计：<a href="https://www.pixiv.net/artworks/148186519">ZipZipPipe《AI娘化》</a>。</p>
+  <p>鲸鱼娘的原始角色：<a href="https://space.bilibili.com/4456176">上善无形</a>；DeepSeek 设计，以及她这身行头所模仿的 GPT 娘：<a href="https://www.pixiv.net/artworks/148186519">ZipZipPipe</a>。本作画面为改编，按 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans">CC BY-NC-SA 4.0</a> 使用，不可商用。</p>
+  <p>参考素材来自 <a href="https://github.com/shuaizenge/ai-girls">AI 娘素材库</a>，游戏画面由 GPT Image 生成。字体为资源圆体，采用 SIL OFL 1.1 许可。</p>
+  <form method="dialog"><button class="big">关闭</button></form>
+</dialog>
+</body>
+</html>

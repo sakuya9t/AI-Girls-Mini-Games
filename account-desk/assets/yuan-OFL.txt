@@ -1,4 +1,6 @@
-Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+Resource Han Rounded CN (subset: only the characters used in this game)
+Copyright (c) 2018-2019 Cyano Hao.
+Portions (c) 2014, 2015, 2018 Adobe (http://www.adobe.com/).
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
