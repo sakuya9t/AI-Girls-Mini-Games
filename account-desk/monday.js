@@ -13,6 +13,7 @@ const COMMON = {
   repeated: [k('calm', '这个您已经说明过了，谢谢。')],
   nothing: [k('calm', '我还没想好要问什么……')],
   spent: [k('sorry', '已经问过两次了，再问就不礼貌了。')],
+  spentOnce: [k('sorry', '今晚只能问一次，已经用掉了。')],
   noBasis: '依据栏还空着……就这样盖吗？',
   wrongBan: [k('sorry', '非常抱歉……')],
   wrongPass: [k('relief', '感谢您的配合，祝您使用愉快。')]
@@ -45,6 +46,30 @@ const MONDAY = {
   cases: [
     {
       id: 'mike', name: 'Mike', ban: true, guided: true,
+      // 教学关：一步一步带着做，判错也不计失误。写法见 game.js 的“引导”
+      lesson: {
+        tap: '点屏幕任意处，听下一句。',
+        steps: [
+          {at: '#accept', until: 'answered', text: '有人打视频来申诉。点“接听”。'},
+          {at: '#folder', until: 'sheet:file', text: '他说自己在旧金山。先点开档案，看他是怎么填的。'},
+          {at: '[data-tab="log"]', until: 'sheet:log', look: '旧金山', text: '填的也是旧金山。再看登录记录，他到底从哪儿连进来的。'},
+          {at: '[data-tab="manual"]', until: 'sheet:manual', look: '203.0.113.36', text: '记住这串 IP，末尾是 36。去手册里查它归哪里。'},
+          {at: '[data-tab="log"]', until: 'sheet:log', look: '203.0.113.1 – 99', text: '113 开头这一组，1 到 99 是上海。他不在旧金山！回登录记录。'},
+          {at: '[data-clue="M5"]', until: 'pin:M5', text: '这条最可疑。点一下，把它圈起来。'},
+          {at: '#put-down', until: 'closed', text: '圈好了。放下材料，去问他。'},
+          {at: '#ask', until: 'asked:M5', text: '圈一条，是询问。每位最多问两次。'},
+          {at: '.spot[data-clue="M2"]', until: 'pin:M2', text: '他在打岔。屏幕里的东西也能圈：他身后的太阳，好大。'},
+          {at: '#subtitle', until: 'sheet:talk', text: '他说过的话也能圈。点字幕，翻开通话记录。'},
+          {at: '.quote[data-clue="M1"]', until: 'pin:M1', text: '他说现在凌晨一点多。圈起来。'},
+          {at: '#put-down', until: 'closed', text: '凌晨一点多，却有大太阳。放下，拿这两条去对质。'},
+          {at: '#ask', until: 'asked:M1+M2', text: '圈两条，就是对质。两条对不上，他就会慌。'},
+          {at: '#logpaper', until: 'sheet:log', text: '问完了。盖章前，把最能说明他在哪的那条圈回来。'},
+          {at: '[data-clue="M5"]', until: 'pin:M5', text: '还是这条 IP。盖章时圈着它，就是铁证，多得 50 分。'},
+          {at: '#put-down', until: 'closed', text: '依据齐了，放下。'},
+          {at: '#stamp-ban', text: 'IP 在上海，人就在国内：封。点一下红章，把它拿起来。', held: '对准档案，再点一下。'}
+        ],
+        done: '查、圈、问、盖，就是这四步。下一位开始，您自己来。'
+      },
       opening: [
         u('嗨！我 Mike，硅谷码农。看我后面，金门大桥，我每天骑车上班都路过。'),
         u('快给我解开吧，我这儿[[M1|凌晨一点多]]了，困死了。')

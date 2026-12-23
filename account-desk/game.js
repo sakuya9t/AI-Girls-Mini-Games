@@ -181,39 +181,54 @@
   let run, S = null;
   const DAYS = {monday: MONDAY, tuesday: TUESDAY, wednesday: WEDNESDAY, thursday: THURSDAY, friday: FRIDAY};
   const endless = () => run.mode === 'endless', survival = () => run.mode === 'survival', today = () => DAYS[run.mode];
-  const manual = () => (today() || ENDLESS).manual;
-  function newRun(mode) { run = {mode, index: 0, score: 0, misses: 0, results: [], deck: [], round: 0, side: {}, before: Number(store.get(mode + '-best')) || 0}; }
+  // 无尽模式分五段，越晚越难
+  const shift = () => ENDLESS.stages.filter(({from}) => run.index >= from).pop();
+  function manual() {
+    if (today()) return today().manual;
+    const now = ENDLESS.stages.indexOf(shift());
+    return ENDLESS.manual.filter(({from = 0}) => now >= from)
+      .map(entry => ({...entry, text: (entry.text || []).filter(row => !Array.isArray(row) || now >= row[0]).map(row => Array.isArray(row) ? row[1] : row)}));
+  }
+  function newRun(mode) { run = {mode, index: 0, score: 0, misses: 0, results: [], deck: [], drawn: [], before: Number(store.get(mode + '-best')) || 0}; }
 
-  // 周一的五位加班时多一行网络类型，也不再带引导
+  // 周一的五位加班时多一行网络类型；周三到周五来的人，不再带提醒
   const POOL = [
-    ...MONDAY.cases.map(c => ({
-      ...c, guided: false, flip: ENDLESS.flips[c.id],
-      log: c.log.flatMap(row => row[0] === '登录 IP' ? [row, ['网络类型', ENDLESS.nets[c.id]]] : [row])
-    })),
-    ...ENDLESS.cases
-  ];
-  const flipped = c => ({...c, ...c.flip, clues: {...c.clues, ...c.flip.clues}});
+    ...MONDAY.cases.map(c => ({...c, log: c.log.flatMap(row => row[0] === '登录 IP' ? [row, ['网络类型', ENDLESS.nets[c.id]]] : [row])})),
+    ...ENDLESS.cases,
+    ...Object.values(DAYS).flatMap(day => day.cases).filter(c => ENDLESS.recruits.includes(c.id))
+  ].map(c => ({...c, guided: false, hints: null}));
+  const turned = (c, other) => ({...c, ...other, clues: {...c.clues, ...other.clues}});
+  // 每个人的每个版本各算一份档案，key 是编号加第几版
+  const VERSIONS = POOL.flatMap(c => [c, c.flip || ENDLESS.flips[c.id], ENDLESS.more[c.id]].map((other, i) => {
+    if (!other) return null;
+    const key = c.id + i, level = Number(Object.keys(ENDLESS.levels).find(n => ENDLESS.levels[n].includes(key))) || 3;
+    return {...(i ? turned(c, other) : c), key, level};
+  }).filter(Boolean));
+  // 周五的反转，没上完周五的人不能先在这里撞见
+  const spoils = (id, ban) => !store.get('friday-best') && (id === 'gpt' || id === 'mike' && !ban || id === 'lin' && ban);
   function shuffle(list) {
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     return list;
   }
   function draw() {
-    if (!run.deck.length) {
-      const last = S && S.c.id;
-      run.deck = shuffle([...POOL]);
-      if (!run.round) {
-        // 头两位从 IP 能直接定案的人里挑，一封一放
-        const easy = run.deck.filter(c => ENDLESS.easy.includes(c.id)), first = [easy.find(c => c.ban), easy.find(c => !c.ban)].filter(Boolean);
-        run.deck = [...shuffle(first), ...run.deck.filter(c => !first.includes(c))];
-      } else if (run.deck[0].id === last) run.deck.push(run.deck.shift());
-      run.round++;
+    const {drawn} = run, now = shift(), last = drawn[drawn.length - 1];
+    const level = now.levels[Math.floor(Math.random() * now.levels.length)];
+    let list = VERSIONS.filter(v => !spoils(v.id, v.ban));
+    const narrow = test => { const some = list.filter(test); if (some.length) list = some; };
+    if (now.first === 'distill' && run.index === now.from) narrow(v => v.distill); // 新规矩生效，头一位就用得上
+    else narrow(v => v.level === level);
+    if (run.index === 1) narrow(v => v.ban !== last.ban); // 开头两位一封一放
+    if (drawn.length > 2 && drawn.slice(-3).every(v => v.ban === last.ban)) narrow(v => v.ban !== last.ban); // 不连着四个一样
+    // 刚见过的人先不来：尽量隔 12 位，凑不出就放宽
+    for (let gap = 12; gap; gap--) {
+      const recent = drawn.slice(-gap).map(v => v.id);
+      if (list.some(v => !recent.includes(v.id))) { list = list.filter(v => !recent.includes(v.id)); break; }
     }
-    const c = run.deck.shift();
-    if (!c.flip) return c;
-    // 第一次见面随机正反（开头两位固定用原版），第二次必定反过来，以后全凭运气
-    const side = run.round === 1 ? (run.index < 2 ? 0 : +(Math.random() < .5)) : run.round === 2 ? 1 - run.side[c.id] : +(Math.random() < .5);
-    run.side[c.id] = side;
-    return side ? flipped(c) : c;
+    // 没见过的版本优先，所以再见到同一个人，多半是反过来的
+    const seen = v => drawn.filter(({key}) => key === v.key).length, least = Math.min(...list.map(seen));
+    const c = shuffle(list.filter(v => seen(v) === least))[0];
+    drawn.push(c);
+    return c;
   }
 
   // ---------- 对话 ----------
@@ -239,6 +254,7 @@
     hideCoach();
     tap.hidden = false;
     for (const line of lines) {
+      if (S.step !== undefined) hideCoach();
       S.talk.push(line);
       const ke = line.who === 'ke', other = line.who === 'other';
       $('speaker').textContent = speakerOf(line);
@@ -252,7 +268,10 @@
       if (want !== undefined) setPanel(Math.max(want, S.base));
       if (line.sfx) sfx[line.sfx]();
       if (line.loud) { shake(); buzz([40, 30, 40]); }
-      await type($('line'), plain(line.text), {pitch: ke ? 620 : other ? 470 : 330, gain: S.c.quiet ? .014 : .035, ready: () => subtitle.classList.add('ready')});
+      await type($('line'), plain(line.text), {pitch: ke ? 620 : other ? 470 : 330, gain: S.c.quiet ? .014 : .035, ready: () => {
+        subtitle.classList.add('ready');
+        if (S.step !== undefined && S.talk.length === 1) point(subtitle, S.c.lesson.tap);
+      }});
     }
     subtitle.classList.remove('ready');
     $('selfview').classList.remove('speaking');
@@ -349,7 +368,7 @@
     $('ask-label').textContent = S.pins.length ? (two ? '对质' : '询问') : '追问';
     $('ask-hint').textContent = S.rounds ? `还能问 ${S.rounds} 次` : '已经问完了';
     $('ask').classList.toggle('live', S.pins.length > 0 && S.rounds > 0);
-    [...$('lamps').children].forEach((lamp, i) => lamp.classList.toggle('on', i < S.rounds));
+    [...$('lamps').children].forEach((lamp, i) => { lamp.hidden = i >= S.asks; lamp.classList.toggle('on', i < S.rounds); });
     document.querySelectorAll('[data-clue]').forEach(node => {
       const on = S.pins.includes(node.dataset.clue);
       node.classList.toggle('circled', on);
@@ -468,7 +487,7 @@
     if (!S || S.busy || !S.c) return;
     const say1 = kind => act(() => say(COMMON[kind]));
     if (!S.ready) return;
-    if (!S.rounds) return say1('spent');
+    if (!S.rounds) return say1(S.asks === 1 ? 'spentOnce' : 'spent');
     if (!S.pins.length) return say1('nothing');
     const key = [...S.pins].sort((a, b) => a.slice(1) - b.slice(1)).join('+');
     const single = S.pins.length === 1 && S.c.clues[key];
@@ -516,6 +535,7 @@
       S.hinted = true;
       murmur('doubt', COMMON.noBasis);
     }
+    if (S.step !== undefined) coach();
     return true;
   }
   function murmur(mood, text) { // 自言自语，不用点
@@ -601,6 +621,7 @@
     S.busy = true;
     if (survival()) return judge(kind);
     if (run.self) return sealSelf(kind);
+    S.sealed = true;
     const c = S.c, ban = kind === 'ban', correct = ban === c.ban;
     const solid = correct && S.pins.some(id => c.clues[id].solid);
     await stampDown(kind);
@@ -623,15 +644,21 @@
 
     const points = correct ? (solid ? 150 : 100) : 0;
     const counted = !correct && !c.guided;
+    S.step = undefined; paintLesson();
     if (counted) run.misses++;
     run.score += points;
     run.results.push({c, ban, correct, solid});
     if (endless()) best('endless-best', run.results.filter(r => r.correct).length); // 中途关掉页面也算数
     verdict({correct, solid, points, counted, c, ban});
   }
-  function verdict({correct, solid, points, counted, c, ban}) {
-    const box = $('verdict'), over = run.misses >= 3, last = today() && run.index === today().cases.length - 1;
+  // 判错的说法：误封、漏放写在 warning 里；超时的只说该盖什么
+  function blame({c, late}) {
     const [head, ...rest] = c.warning.split('。'), why = rest.join('。');
+    return late ? ['超时', `该${c.ban ? '封' : '放'}。${c.right || why}`] : [head, why];
+  }
+  function verdict({correct, solid, points, counted, c, ban, late}) {
+    const box = $('verdict'), over = run.misses >= 3, last = today() && run.index === today().cases.length - 1;
+    const [head, why] = blame({c, late});
     const stale = S.pins.map(id => c.clues[id].stale).find(Boolean); // 圈着的是过时的依据
     box.className = 'verdict ' + (correct ? 'right' : 'wrong');
     box.replaceChildren();
@@ -647,6 +674,7 @@
         : counted ? `今天第 ${run.misses} 次失误，满 3 次重来` : '第一位是练习，不计入失误'));
       sfx.bad(); buzz([30, 50, 30]);
     }
+    if (c.guided) box.append(el('p', 'tip', c.lesson.done));
     box.hidden = false;
     paintHud();
     const next = el('button', 'big', over ? (endless() ? '下班' : '……') : last ? '下班' : '下一位');
@@ -654,7 +682,9 @@
       box.hidden = true;
       if (over) return endless() ? finish() : failDay();
       if (last) return finish();
-      run.index++; call();
+      const before = endless() && shift();
+      run.index++;
+      if (before && shift() !== before) changeShift(); else call();
     };
     box.append(next);
     if (endless() && !over) box.append(button('leave', '今天先下班', () => { box.hidden = true; finish(); }));
@@ -669,7 +699,7 @@
   function paintHud() {
     const box = $('warnings'), day = today();
     box.classList.toggle('hearts', !day);
-    $('hud-day').textContent = day ? day.day : endless() ? '无尽' : '生存';
+    $('hud-day').textContent = day ? day.day : endless() ? shift().name : '生存';
     if (!day) {
       const hearts = survival() ? 1 : 3, left = hearts - run.misses;
       $('hud-progress').textContent = `第 ${run.index + 1} 位`;
@@ -678,14 +708,15 @@
       box.innerHTML = [0, 1, 2].slice(0, hearts).map(i => `<svg viewBox="0 0 24 22" class="${i < left ? 'full' : i === left && !$('verdict').hidden ? 'lost' : ''}"><path d="M12 20.5C5 15.4 1.5 11.6 1.5 7.4 1.5 4.2 4 1.8 7 1.8c2 0 3.9 1.1 5 2.9 1.1-1.8 3-2.9 5-2.9 3 0 5.5 2.4 5.5 5.6 0 4.2-3.5 8-10.5 13.1z"/></svg>`).join('');
       return;
     }
-    $('hud-progress').textContent = run.self ? '最后一份档案' : `第 ${run.index + 1} 位 / 共 ${day.cases.length} 位`;
+    $('hud-progress').textContent = run.self ? '最后一份档案' : S && S.step !== undefined ? '教学' : `第 ${run.index + 1} 位 / 共 ${day.cases.length} 位`;
     box.setAttribute('aria-label', `失误 ${run.misses} 次，满 3 次重来`);
     box.replaceChildren(...[0, 1, 2].map(i => el('i', i < run.misses ? 'on' : '')));
   }
   function call() {
     const c = run.self ? WEEKEND.self : endless() ? draw() : today().cases[run.index];
     $('verdict').hidden = true;
-    S = {c, pins: [], rounds: 2, asked: new Set(), found: [], talk: [], seen: {}, sheet: null, manual: 0, held: null, busy: true, ready: false, base: 0,
+    const asks = endless() ? shift().asks : 2;
+    S = {c, pins: [], rounds: asks, step: c.guided ? 0 : undefined, asks, asked: new Set(), found: [], talk: [], seen: {}, sheet: null, manual: 0, held: null, busy: true, ready: false, base: 0,
       onScreen: id => Boolean(window.XIAOKE_ART[c.id].spots[id])};
     show('shift'); dress(); paintHud();
     for (const id of ['picture', 'picture-gray']) $(id).style.backgroundImage = imageOf(c.id);
@@ -722,8 +753,42 @@
       $('folder').hidden = false; $('folder').classList.add('in');
       buildSpots();
       S.busy = false; S.ready = true; refresh();
+      if (endless() && shift().seconds) hurry();
     };
-    coach();
+    paintLesson(); coach();
+  }
+
+  // ---------- 天亮以后，每位限时 ----------
+  function hurry() {
+    const mine = S, {from, seconds, least} = shift(), clock = $('hud-clock');
+    const whole = Math.max(least, seconds - Math.floor((run.index - from) / 10) * 10) * 1000;
+    let last = performance.now(), used = 0, shown = 0;
+    clock.hidden = false;
+    const frame = now => {
+      if (S !== mine || mine.sealed) return;
+      if (!mine.busy) used = Math.min(whole, used + Math.max(0, Math.min(now - last, 250))); // 说话、切到后台都不计时
+      last = now;
+      const left = Math.ceil((whole - used) / 1000);
+      if (left !== shown) {
+        shown = left; clock.textContent = left + ' 秒';
+        clock.classList.toggle('late', left <= 10);
+        if (left <= 5 && left) sfx.tick();
+      }
+      if (used < whole) requestAnimationFrame(frame); else tooLate();
+    };
+    frame(last);
+  }
+  async function tooLate() {
+    const mine = S, {c} = S;
+    putBack(); closeSheet(); hideCoach();
+    S.busy = S.sealed = true;
+    await say([k('fluster', '非常抱歉，时间到了。')]);
+    if (S !== mine) return;
+    showCall('<b>通话已超时</b>', 'ended');
+    $('spots').replaceChildren();
+    run.misses++;
+    run.results.push({c, ban: false, correct: false, solid: false, late: true});
+    verdict({c, correct: false, counted: true, late: true});
   }
 
   // ---------- 生存模式：一句话，十秒 ----------
@@ -731,6 +796,7 @@
     // 快线只留屏幕、档案和两个章
     $('shift').classList.toggle('fast', survival());
     $('quick').hidden = $('timer').hidden = !survival();
+    $('hud-clock').hidden = true;
     $('feed').hidden = $('subtitle').hidden = survival();
     const papers = papersOf(S.c);
     desk.dataset.papers = papers.length;
@@ -739,7 +805,7 @@
   function drawLine() {
     if (!run.deck.length) {
       const last = S && S.c.id;
-      run.deck = shuffle([...SURVIVAL.lines]);
+      run.deck = shuffle(SURVIVAL.lines.filter(([id, ban]) => !spoils(id, Boolean(ban))));
       if (run.deck[0][0] === last) run.deck.push(run.deck.shift());
     }
     // 同一个人不连着来
@@ -748,7 +814,7 @@
     return {id, name: who.name, ban: Boolean(ban), words, why};
   }
   function dash() {
-    const c = drawLine(), art = window.XIAOKE_ART[c.id], [x, y, w, h] = art.face;
+    const c = drawLine(), art = window.XIAOKE_ART[c.id], [x, y, w, h] = art.head || art.face;
     S = {c, pins: [], rounds: 0, talk: [], seen: {}, sheet: null, held: null, busy: false, ready: true, hinted: true, onScreen: () => false};
     show('shift'); dress(); paintHud();
     $('verdict').hidden = $('call').hidden = $('sheet').hidden = $('imprint').hidden = true;
@@ -820,30 +886,58 @@
   }
   function sprint() { newRun('survival'); S = null; dash(); }
 
-  // ---------- 引导（只在每天的第一位） ----------
+  // ---------- 引导 ----------
   function hideCoach() {
+    coachTurn++;
     $('coach').hidden = true;
-    document.querySelectorAll('.hint').forEach(node => node.classList.remove('hint'));
+    document.querySelectorAll('.hint, .look').forEach(node => node.classList.remove('hint', 'look'));
   }
   function coach() {
     hideCoach();
-    if (S && S.c.hints) return hints();
-    if (!S || !S.c.guided || S.held) return;
-    const tab = key => document.querySelector(`[data-tab="${key}"]`), open = Boolean(S.sheet);
-    let step;
-    if (!S.ready) { if (!$('accept') || $('call').hidden) return; step = [$('accept'), '有人打视频来申诉，先接起来。']; }
-    else if (S.busy) return;
-    else if (!S.everPinned && !S.seen.file) step = [open ? tab('file') : $('folder'), '点开档案，看他说自己在哪。'];
-    else if (!S.everPinned && !S.seen.log) step = [open ? tab('log') : $('logpaper'), '再看登录记录，记住那串 IP。'];
-    else if (!S.everPinned && !S.seen.manual) step = [open ? tab('manual') : $('book'), '翻手册第 1 页，查这个 IP 归哪里。'];
-    else if (!S.everPinned) step = S.sheet === 'log'
-      ? [document.querySelector('[data-clue="M5"]'), '点一下，把 IP 圈起来。']
-      : [open ? tab('log') : $('logpaper'), '对上了吗？回登录记录，把 IP 圈起来。'];
-    else if (S.rounds === 2) step = [$('ask'), '按这里问他。屏幕里可疑的东西也能点，比如他身后那台空调。'];
-    else if (open) step = [$('put-down'), '想好了就放下材料，准备盖章。'];
-    else step = [$('stamp-ban'), '把章拖到档案上。封还是放，你来定。'];
-    point(...step);
+    if (!S || survival()) return;
+    if (S.step !== undefined) return lesson();
+    if (S.c.hints) hints();
   }
+  // 周一第一位是教学关，步骤写在 monday.js 的 lesson 里，一步只点一个地方。
+  // at 是要点的东西；until 是做到什么算过关；look 圈出纸上该看的那一行；held 是章拿起来以后的话。
+  const REACHED = {
+    answered: () => S.ready, closed: () => !S.sheet, sheet: name => S.sheet === name,
+    pin: id => S.pins.includes(id), asked: key => S.asked.has(key)
+  };
+  function reached(until) {
+    if (!until) return false;
+    const [kind, value] = until.split(':');
+    return REACHED[kind](value);
+  }
+  function lesson() {
+    if (S.ready && S.busy) return;
+    const {steps} = S.c.lesson;
+    while (reached(steps[S.step].until)) S.step++;
+    const {at, look, text, held} = steps[S.step], target = S.held ? $('folder') : document.querySelector(at);
+    const row = look && [...document.querySelectorAll('#page .row')].find(node => node.textContent.includes(look));
+    if (row) row.classList.add('look');
+    const center = row || target && target.closest('#page *'); // 小屏幕一页放不下，把要看的那行挪到中间
+    if (center) {
+      const page = $('page'), frame = page.getBoundingClientRect(), box = center.getBoundingClientRect();
+      page.scrollTop += box.top + box.height / 2 - frame.top - frame.height / 2;
+    }
+    point(target, S.held ? held : text);
+  }
+  function paintLesson() { // 教学时，右上角的警告条换成“跳过教学”
+    const on = S.step !== undefined;
+    $('skip-lesson').hidden = !on; $('warnings').hidden = on;
+    paintHud();
+  }
+  $('skip-lesson').onclick = () => { S.step = undefined; paintLesson(); hideCoach(); };
+  // 只有正指着的那一处能点，点别处就晃一下提示
+  for (const kind of ['pointerdown', 'click']) addEventListener(kind, event => {
+    if (!S || S.step === undefined || $('shift').hidden || !(event.target instanceof Element)) return;
+    if (event.target.closest('.hint, #tap, .hud button, .verdict')) return;
+    if (S.held && event.target.closest('#stamp-ban')) return; // 正拖着
+    event.stopPropagation(); event.preventDefault();
+    const tip = $('coach');
+    if (kind === 'click' && !tip.hidden) { tip.classList.remove('nudge'); void tip.offsetWidth; tip.classList.add('nudge'); }
+  }, true);
   // 周二起只提醒当天的新东西，看过就不再说
   function hints() {
     const {log, pay, solid, fresh, pins = {}, cards = {}} = S.c.hints, tab = key => document.querySelector(`[data-tab="${key}"]`), open = Boolean(S.sheet);
@@ -863,12 +957,16 @@
     if (!target) return;
     $('coach').textContent = text; $('coach').hidden = false;
     target.classList.add('hint');
-    placeCoach(target);
-    // 纸张还在滑动时量出来的位置不准，停稳后再量一次
-    clearTimeout(coachTimer);
-    coachTimer = setTimeout(() => { if (target.classList.contains('hint') && target.isConnected) placeCoach(target); }, 540);
+    // 纸张滑出来要半秒，这期间一直跟着它走
+    const until = performance.now() + 600, mine = ++coachTurn;
+    const follow = () => {
+      if (mine !== coachTurn || !target.isConnected) return;
+      placeCoach(target);
+      if (performance.now() < until) requestAnimationFrame(follow);
+    };
+    follow();
   }
-  let coachTimer;
+  let coachTurn = 0;
   function placeCoach(target) {
     const tip = $('coach');
     if (target === $('ask')) target = $('console');
@@ -910,9 +1008,10 @@
     const {front, ...rest} = today().note;
     note(front, '开始接电话', call, rest);
   }
-  function night() {
-    newRun('endless');
-    note(ENDLESS.note.front, '开始接电话', call, {ke: ENDLESS.note.ke, back: ENDLESS.note.back});
+  function night() { newRun('endless'); changeShift(); }
+  function changeShift() { // 每进一段，先看一张便签
+    const {note: {front, ...rest}} = shift();
+    note(front, run.index ? '继续接电话' : '开始接电话', call, rest);
   }
   function rush() {
     newRun('survival');
@@ -966,7 +1065,7 @@
     const mail = el('div', 'mail');
     mail.append(el('h2', '', '信箱'));
     for (const r of results) {
-      const letter = r.c.mail[r.correct ? 'good' : 'bad'];
+      const letter = !r.late && r.c.mail[r.correct ? 'good' : 'bad'];
       if (!letter) continue;
       const item = el('details', r.correct ? '' : 'miss'), head = el('summary');
       head.append(el('b', '', letter[0]), el('span', '', letter[1]));
@@ -1045,23 +1144,24 @@
     const {results, score} = run, misses = results.filter(r => !r.correct);
     const right = results.length - misses.length, miss = misses[misses.length - 1];
     const {before} = run, top = Math.max(before, right), quit = misses.length < 3;
-    const wrongBans = misses.filter(r => r.ban).length;
+    const wrongBans = misses.filter(r => r.ban).length, late = misses.filter(r => r.late).length;
     const [mood, line] = quit ? ['relief', '我先走了。桌上的电话还在响。']
       : right > before && before ? ['relief', '比上次多接了几通。电话那头，还有很多人。']
       : wrongBans === 3 ? ['sorry', '他们都没说谎。是我没听完。']
-      : !wrongBans ? ['moved', '他们都说得好真诚……原来是练过的。']
+      : late > 1 ? ['fluster', '他们还没说完，天就亮了。']
+      : !wrongBans && !late ? ['moved', '他们都说得好真诚……原来是练过的。']
       : ['fluster', '可以下班了吗？……电话又响了。'];
     const total = el('p', 'score', `${score} 分，铁证 ${results.filter(r => r.solid).length} 份，最多审对 ${top} 位`);
     const list = el('ol', 'ledger lost');
     list.append(...misses.map(r => {
-      const row = el('li', 'miss'), words = el('div'), [head, ...reason] = r.c.warning.split('。');
-      words.append(el('b', '', `${head}：${r.c.name}`), el('p', '', reason.join('。')));
-      row.append(el('i', r.ban ? 'ban' : 'pass', r.ban ? '封' : '放'), words);
+      const row = el('li', 'miss'), words = el('div'), [head, why] = blame(r);
+      words.append(el('b', '', `${head}：${r.c.name}`), el('p', '', why));
+      row.append(el('i', r.late ? 'late' : r.ban ? 'ban' : 'pass', r.late ? '迟' : r.ban ? '封' : '放'), words);
       return row;
     }));
     const letters = [...misses, ...shuffle(results.filter(r => r.correct && r.c.mail.good)).slice(0, 2)];
-    const card = {mode: 'endless', right, score, mood, quit, last: miss && miss.c.id, wronged: Boolean(miss && miss.ban)};
-    return [speech('无尽模式 · 下班', mood, line), tally(card), total, ...(misses.length ? [el('h2', 'heading', '红心丢在这里'), list] : []), mailbox(letters),
+    const card = {mode: 'endless', right, score, mood, quit, last: miss && miss.c.id, wronged: Boolean(miss && miss.ban), late: Boolean(miss && miss.late)};
+    return [speech(`无尽模式 · ${shift().name}下班`, mood, line), tally(card), total, ...(misses.length ? [el('h2', 'heading', '红心丢在这里'), list] : []), mailbox(letters),
       button('big', '分享战绩', () => share(card)),
       button('plain', '再加一次班', night),
       button('plain', '回到封面', cover)];

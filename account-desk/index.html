@@ -13,6 +13,7 @@
 <script src="thursday.js" defer></script>
 <script src="friday.js" defer></script>
 <script src="callers.js" defer></script>
+<script src="flips.js" defer></script>
 <script src="survival.js" defer></script>
 <script src="https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js" async></script>
 <script src="share.js" defer></script>
@@ -59,7 +60,9 @@
   <section id="shift" class="scene" hidden aria-label="审核台">
     <header class="hud">
       <b id="hud-day">周一</b><span id="hud-progress"></span>
+      <b class="hud-clock" id="hud-clock" role="timer" aria-label="剩余时间" hidden></b>
       <span class="warnings" id="warnings" role="img"></span>
+      <button class="hud-mute hud-skip" id="skip-lesson" hidden>跳过教学</button>
       <button class="hud-mute" data-mute aria-label="声音"></button>
     </header>
 
