@@ -1,6 +1,6 @@
 // 周二的全部台词与线索，对应 design/tuesday.md。写法同 monday.js，多了三样：
 // pay 是支付记录；x() 是镜头外的人说的话；hints 是引导的三句话。
-const x = (name, text) => ({who: 'other', name, text});
+const x = (name, text, options) => ({who: 'other', name, text, ...options});
 
 const TUESDAY = {
   day: '周二',

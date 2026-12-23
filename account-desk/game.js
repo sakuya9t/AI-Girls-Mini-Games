@@ -49,6 +49,8 @@
     tick() { tone(1250, .05, {type: 'square', gain: .035}); },
     drop() { tone(420, .5, {type: 'sawtooth', to: 70, gain: .07}); },
     good() { tone(660, .12, {gain: .1}); tone(990, .24, {gain: .1, at: .1}); },
+    chime() { [659, 523, 587].forEach((freq, i) => tone(freq, .42, {gain: .07, at: i * .2})); }, // 机场广播
+    cry() { [0, .66].forEach(at => { tone(430, .16, {type: 'sawtooth', to: 700, gain: .05, at}); tone(700, .44, {type: 'sawtooth', to: 390, gain: .06, at: at + .15}); tone(1400, .4, {type: 'triangle', to: 780, gain: .03, at: at + .15}); }); }, // 婴儿
     bad() { tone(196, .2, {type: 'square', gain: .06}); tone(156, .34, {type: 'square', gain: .06, at: .18}); }
   };
   // ---------- 音乐 ----------
@@ -175,9 +177,9 @@
   }
 
   // ---------- 一局的状态 ----------
-  // run.mode：monday、tuesday 按固定顺序来 5 位；endless 从题库里抽，错三次结束；survival 一句话一题，限时，错一次结束。
+  // run.mode：monday 到 friday 按固定顺序来 5 位；endless 从题库里抽，错三次结束；survival 一句话一题，限时，错一次结束。
   let run, S = null;
-  const DAYS = {monday: MONDAY, tuesday: TUESDAY};
+  const DAYS = {monday: MONDAY, tuesday: TUESDAY, wednesday: WEDNESDAY, thursday: THURSDAY, friday: FRIDAY};
   const endless = () => run.mode === 'endless', survival = () => run.mode === 'survival', today = () => DAYS[run.mode];
   const manual = () => (today() || ENDLESS).manual;
   function newRun(mode) { run = {mode, index: 0, score: 0, misses: 0, results: [], deck: [], round: 0, side: {}, before: Number(store.get(mode + '-best')) || 0}; }
@@ -216,33 +218,42 @@
 
   // ---------- 对话 ----------
   let advance = null;
+  // 一个字一个字打出来；点一下显示全句，再点一下继续
+  async function type(out, text, {pitch, gain = .035, ready}) {
+    let shown = calmMotion ? text.length : 0, skip = false;
+    advance = () => { skip = true; };
+    while (shown < text.length && !skip) {
+      out.textContent = text.slice(0, ++shown);
+      if (shown % 3 === 1) tone(pitch, .03, {type: 'triangle', gain});
+      await wait(28);
+    }
+    out.textContent = text;
+    ready();
+    await new Promise(done => { advance = done; });
+    advance = null;
+  }
+  function shake() { app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake'); }
   const speakerOf = line => line.who === 'ke' ? '小克' : line.name || S.c.short || S.c.name; // 镜头外的人自带名字
   async function say(lines, panel) {
     const tap = $('tap'), subtitle = $('subtitle');
     hideCoach();
     tap.hidden = false;
     for (const line of lines) {
-      const text = plain(line.text), out = $('line');
-      if (S) S.talk.push(line);
+      S.talk.push(line);
       const ke = line.who === 'ke', other = line.who === 'other';
       $('speaker').textContent = speakerOf(line);
       subtitle.classList.toggle('ke', ke); subtitle.classList.toggle('other', other);
-      subtitle.classList.remove('ready');
+      subtitle.classList.remove('ready'); subtitle.classList.toggle('loud', Boolean(line.loud));
       $('selfview').classList.toggle('speaking', ke);
       if (ke) setFace($('face'), line.mood);
-      else if (panel !== undefined) setPanel(panel);
-      let shown = calmMotion ? text.length : 0, skip = false;
-      advance = () => { skip = true; };
-      while (shown < text.length && !skip) {
-        out.textContent = text.slice(0, ++shown);
-        if (shown % 3 === 1) tone(ke ? 620 : other ? 470 : 330, .03, {type: 'triangle', gain: .035});
-        await wait(28);
-      }
-      out.textContent = text;
-      subtitle.classList.add('ready');
-      await new Promise(done => { advance = done; });
+      // 台词自己带 panel 就换到那一张；stay 之后不再换回来
+      const want = line.panel ?? (ke ? undefined : panel);
+      if (line.stay) S.base = line.panel;
+      if (want !== undefined) setPanel(Math.max(want, S.base));
+      if (line.sfx) sfx[line.sfx]();
+      if (line.loud) { shake(); buzz([40, 30, 40]); }
+      await type($('line'), plain(line.text), {pitch: ke ? 620 : other ? 470 : 330, gain: S.c.quiet ? .014 : .035, ready: () => subtitle.classList.add('ready')});
     }
-    advance = null;
     subtitle.classList.remove('ready');
     $('selfview').classList.remove('speaking');
     tap.hidden = true;
@@ -276,8 +287,9 @@
       return spot;
     };
     const art = window.XIAOKE_ART[S.c.id];
-    place(art.face, '看对方的脸', () => free('face'));
+    if (art.face) place(art.face, '看对方的脸', () => free('face'));
     for (const [id, area] of Object.entries(art.spots)) {
+      if (art.late === id && !S.base) continue; // 后来才进画面的
       const spot = place(area, S.c.clues[id].label, () => togglePin(id));
       spot.dataset.clue = id;
     }
@@ -347,7 +359,20 @@
   }
 
   // ---------- 桌上的纸 ----------
-  const TABS = {file: '档案', log: '登录', pay: '支付', talk: '通话', manual: '手册'};
+  const TABS = {file: '档案', log: '登录', pay: '支付', use: '记录', map: '地图', talk: '通话', manual: '手册'};
+  const PAPERS = {log: 'logpaper', pay: 'paypaper', use: 'usepaper', map: 'mappaper'};
+  const papersOf = c => Object.keys(PAPERS).filter(key => c[key]);
+  // 作息条：24 格，上面是当地钟点，下面是国内钟点，颜色越深消息越多
+  function strip({marks, ahead, place}, clue) {
+    const box = el('button', 'strip'), hour = i => i % 24;
+    box.setAttribute('aria-label', `作息图：${S.c.clues[clue].label}`);
+    box.dataset.clue = clue; box.onclick = () => togglePin(clue, box);
+    const ticks = shift => [...marks].map((_, i) => el('i', '', hour(i + shift) % 6 ? '' : String(hour(i + shift))));
+    const line = (name, className, cells) => { const row = el('span', className); row.append(el('b', '', name), ...cells); return row; };
+    box.append(line(place, 'ticks', ticks(0)), line('', 'cells', [...marks].map(level => el('i', 'm' + level))), line('国内', 'ticks', ticks(ahead)),
+      el('small', '', '颜色越深，消息越多；空白就是没有消息'));
+    return box;
+  }
   function circle() {
     return '<svg class="ring" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M58 4C26 0 3 8 3 20s24 17 50 16 45-7 44-18S70 3 40 5"/></svg>';
   }
@@ -365,7 +390,7 @@
     sfx.paper();
     $('sheet').hidden = false;
     const tabs = $('tabs'), page = $('page');
-    tabs.replaceChildren(...Object.entries(TABS).filter(([key]) => key !== 'pay' || S.c.pay).map(([key, name]) => {
+    tabs.replaceChildren(...Object.entries(TABS).filter(([key]) => !(key in PAPERS) || S.c[key]).map(([key, name]) => {
       const button = el('button', key === tab ? 'on' : '', name);
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-selected', String(key === tab));
@@ -375,7 +400,7 @@
     }));
     page.className = 'page page-' + tab;
     page.replaceChildren();
-    if (tab === 'file' || tab === 'log' || tab === 'pay') {
+    if (S.c[tab]) {
       if (tab === 'file') {
         const photo = el('span', 'photo');
         crop(photo, S.c.id, window.XIAOKE_ART[S.c.id].photo, .8);
@@ -390,6 +415,7 @@
           row.append(button);
         } else row.append(clue ? clueButton(clue, value, 'value') : el('span', 'value flat', value));
         page.append(row);
+        if (tab === 'use' && S.c.hours && label === '作息') page.append(strip(S.c.hours, clue));
       }
     } else if (tab === 'talk') {
       for (const line of S.talk) {
@@ -464,6 +490,7 @@
         await say(lines.slice(1), panels.slip);
       } else await say(lines, pair || !single ? 0 : panels.ask);
       if (give) { found(give); await wait(calmMotion ? 0 : 500); }
+      if (S.c.interrupt && S.rounds === 1) { await say(S.c.interrupt); buildSpots(); }
     });
   }
 
@@ -480,16 +507,31 @@
     if (!S || S.busy || !S.ready) return false;
     closeSheet();
     clearTimeout(S.penTimer);
+    if (kind === 'ban' && S.c.heavy && !S.relented) { relent(); return false; }
     S.held = kind; sfx.lift(); hideCoach();
     $('folder').classList.add('waiting');
     $('stamp-' + kind).classList.add('away');
     $('console').classList.add('dim');
     if (!S.pins.length && !S.hinted) {
       S.hinted = true;
-      $('speaker').textContent = '小克'; $('subtitle').classList.remove('other'); $('subtitle').classList.add('ke');
-      $('line').textContent = COMMON.noBasis; setFace($('face'), 'doubt');
+      murmur('doubt', COMMON.noBasis);
     }
     return true;
+  }
+  function murmur(mood, text) { // 自言自语，不用点
+    $('speaker').textContent = '小克'; $('subtitle').classList.remove('other', 'loud'); $('subtitle').classList.add('ke');
+    $('line').textContent = text; setFace($('face'), mood);
+  }
+  async function relent() { // 红章拿起来，停一停，又自己放了回去；再拿一次才盖得下去
+    const mine = S, stamp = $('stamp-ban'), [x, y] = boxCenter();
+    S.relented = S.busy = true; sfx.lift(); hideCoach();
+    stamp.classList.add('away'); $('folder').classList.add('waiting');
+    hold('ban', x + 24, y - 44); murmur('sorry', '……'); await wait(1000);
+    if (S !== mine) return;
+    hold('ban', stamp.offsetLeft + stamp.offsetWidth / 2, stamp.offsetTop + stamp.offsetHeight / 2); await wait(320);
+    if (S !== mine) return;
+    sfx.paper(); stamp.classList.remove('away'); $('folder').classList.remove('waiting');
+    S.busy = false; rest(); refresh();
   }
   function putBack() {
     if (!S || !S.held) return;
@@ -547,7 +589,7 @@
     sfx.stamp(); duck(); buzz(ban ? [60, 40, 90] : 50);
     const imprint = $('imprint');
     imprint.className = 'imprint ' + kind; imprint.textContent = ban ? '封' : '放'; imprint.hidden = false;
-    app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
+    shake();
     await wait(260);
     hold(kind, x + 20, y - 50); await wait(240);
     $('stamp-' + kind).classList.remove('away');
@@ -558,6 +600,7 @@
     if (S.busy) return;
     S.busy = true;
     if (survival()) return judge(kind);
+    if (run.self) return sealSelf(kind);
     const c = S.c, ban = kind === 'ban', correct = ban === c.ban;
     const solid = correct && S.pins.some(id => c.clues[id].solid);
     await stampDown(kind);
@@ -568,12 +611,13 @@
       sfx.drop();
       $('picture-gray').classList.add('on');
       await wait(calmMotion ? 50 : 1000);
-      showCall('<b>该账号已被停用</b>', 'banned');
-      await say(correct ? c.keBan : COMMON.wrongBan);
+      showCall(`<b>该账号${c.distill ? '因蒸馏' : ''}已被停用</b>`, 'banned');
+      await say(correct ? c.keBan || [] : COMMON.wrongBan);
     } else {
       await say(c.onPass, panels.pass);
-      await say(correct ? c.kePass : COMMON.wrongPass);
+      await say(correct ? c.kePass || [] : COMMON.wrongPass);
       showCall(`<b>${(correct && c.hangup) || '通话已结束'}</b>`, 'ended');
+      if (correct && c.after) await say(c.after); // 挂断以后才说的
     }
     $('spots').replaceChildren();
 
@@ -587,16 +631,18 @@
   }
   function verdict({correct, solid, points, counted, c, ban}) {
     const box = $('verdict'), over = run.misses >= 3, last = today() && run.index === today().cases.length - 1;
+    const [head, ...rest] = c.warning.split('。'), why = rest.join('。');
+    const stale = S.pins.map(id => c.clues[id].stale).find(Boolean); // 圈着的是过时的依据
     box.className = 'verdict ' + (correct ? 'right' : 'wrong');
     box.replaceChildren();
     if (correct) {
-      box.append(el('h2', '', `判定正确：${ban ? '封号' : '放行'}`), el('p', '', c.right));
+      box.append(el('h2', '', `判定正确：${ban ? '封号' : '放行'}`), el('p', '', c.right || why));
       box.append(el('p', 'points', solid ? '依据是铁证，+150' : '+100'));
-      if (!solid) box.append(el('p', 'tip', '盖章时圈着能说明对方在哪的线索，可以多得 50 分。'));
+      if (!solid) box.append(el('p', 'tip', stale || `盖章时圈着能说明对方${c.distill ? '在蒸馏' : '在哪'}的线索，可以多得 50 分。`));
       sfx.good();
     } else {
-      const [head, ...reason] = c.warning.split('。');
-      box.append(el('h2', '', '警告条：' + head), el('p', '', reason.join('。')));
+      box.append(el('h2', '', '警告条：' + head), el('p', '', why + (c.unasked && S.rounds === 2 ? c.unasked : '')));
+      if (stale) box.append(el('p', 'tip', stale));
       box.append(el('p', 'points', endless() ? (over ? '最后一颗红心，也没了' : `少一颗红心，还剩 ${3 - run.misses} 颗`)
         : counted ? `今天第 ${run.misses} 次失误，满 3 次重来` : '第一位是练习，不计入失误'));
       sfx.bad(); buzz([30, 50, 30]);
@@ -632,14 +678,14 @@
       box.innerHTML = [0, 1, 2].slice(0, hearts).map(i => `<svg viewBox="0 0 24 22" class="${i < left ? 'full' : i === left && !$('verdict').hidden ? 'lost' : ''}"><path d="M12 20.5C5 15.4 1.5 11.6 1.5 7.4 1.5 4.2 4 1.8 7 1.8c2 0 3.9 1.1 5 2.9 1.1-1.8 3-2.9 5-2.9 3 0 5.5 2.4 5.5 5.6 0 4.2-3.5 8-10.5 13.1z"/></svg>`).join('');
       return;
     }
-    $('hud-progress').textContent = `第 ${run.index + 1} 位 / 共 ${day.cases.length} 位`;
+    $('hud-progress').textContent = run.self ? '最后一份档案' : `第 ${run.index + 1} 位 / 共 ${day.cases.length} 位`;
     box.setAttribute('aria-label', `失误 ${run.misses} 次，满 3 次重来`);
     box.replaceChildren(...[0, 1, 2].map(i => el('i', i < run.misses ? 'on' : '')));
   }
   function call() {
-    const c = endless() ? draw() : today().cases[run.index];
+    const c = run.self ? WEEKEND.self : endless() ? draw() : today().cases[run.index];
     $('verdict').hidden = true;
-    S = {c, pins: [], rounds: 2, asked: new Set(), found: [], talk: [], seen: {}, sheet: null, manual: 0, held: null, busy: true, ready: false,
+    S = {c, pins: [], rounds: 2, asked: new Set(), found: [], talk: [], seen: {}, sheet: null, manual: 0, held: null, busy: true, ready: false, base: 0,
       onScreen: id => Boolean(window.XIAOKE_ART[c.id].spots[id])};
     show('shift'); dress(); paintHud();
     for (const id of ['picture', 'picture-gray']) $(id).style.backgroundImage = imageOf(c.id);
@@ -647,13 +693,14 @@
     setPanel(0);
     $('spots').replaceChildren(); $('found').replaceChildren();
     $('pins').classList.remove('filed'); $('console').classList.remove('dim');
-    $('sheet').hidden = $('folder').hidden = $('logpaper').hidden = $('paypaper').hidden = $('imprint').hidden = true;
-    $('folder').classList.remove('waiting', 'in'); $('logpaper').classList.remove('in'); $('paypaper').classList.remove('in');
-    $('speaker').textContent = ''; $('line').textContent = ''; $('subtitle').classList.remove('ke', 'other', 'ready');
+    $('sheet').hidden = $('folder').hidden = $('imprint').hidden = true;
+    $('folder').classList.remove('waiting', 'in');
+    for (const id of Object.values(PAPERS)) { $(id).hidden = true; $(id).classList.remove('in'); }
+    $('speaker').textContent = ''; $('line').textContent = ''; $('subtitle').classList.remove('ke', 'other', 'ready', 'loud'); $('subtitle').classList.toggle('quiet', Boolean(c.quiet));
     setFace($('face'), 'calm');
     $('feed').classList.add('off');
     crop($('folder-photo'), c.id, window.XIAOKE_ART[c.id].photo, .8);
-    $('folder-name').textContent = c.name;
+    $('folder-name').textContent = c.name; $('folder-name').classList.toggle('long', c.name.length > 4 && !/^\w+$/.test(c.name));
     refresh(); rest();
     showCall('<small>视频申诉</small><b></b><button class="accept" id="accept">接听</button>', 'ringing');
     $('call').querySelector('b').textContent = c.name;
@@ -666,12 +713,10 @@
       await wait(300);
       await say(c.opening, 0);
       if (S !== mine) return;
-      sfx.print();
-      $('logpaper').hidden = false; $('logpaper').classList.add('in');
-      await wait(calmMotion ? 0 : 450);
-      if (c.pay) {
+      for (const key of papersOf(c)) {
+        const paper = $(PAPERS[key]);
         sfx.print();
-        $('paypaper').hidden = false; $('paypaper').classList.add('in');
+        paper.hidden = false; paper.classList.add('in');
         await wait(calmMotion ? 0 : 450);
       }
       $('folder').hidden = false; $('folder').classList.add('in');
@@ -687,7 +732,9 @@
     $('shift').classList.toggle('fast', survival());
     $('quick').hidden = $('timer').hidden = !survival();
     $('feed').hidden = $('subtitle').hidden = survival();
-    desk.classList.toggle('two-papers', Boolean(S.c.pay));
+    const papers = papersOf(S.c);
+    desk.dataset.papers = papers.length;
+    papers.forEach((key, i) => $(PAPERS[key]).style.setProperty('--slot', i));
   }
   function drawLine() {
     if (!run.deck.length) {
@@ -706,7 +753,8 @@
     show('shift'); dress(); paintHud();
     $('verdict').hidden = $('call').hidden = $('sheet').hidden = $('imprint').hidden = true;
     $('spots').replaceChildren(); $('found').replaceChildren();
-    $('logpaper').hidden = $('paypaper').hidden = true; $('folder').hidden = false;
+    for (const id of Object.values(PAPERS)) $(id).hidden = true;
+    $('folder').hidden = false; $('folder-name').classList.remove('long');
     $('folder').classList.remove('waiting', 'in'); void $('folder').offsetWidth; $('folder').classList.add('in');
     $('subtitle').classList.remove('ke', 'ready');
     crop($('folder-photo'), c.id, art.photo, .8);
@@ -798,8 +846,15 @@
   }
   // 周二起只提醒当天的新东西，看过就不再说
   function hints() {
-    const {log, pay, solid} = S.c.hints, tab = key => document.querySelector(`[data-tab="${key}"]`), open = Boolean(S.sheet);
+    const {log, pay, solid, fresh, pins = {}, cards = {}} = S.c.hints, tab = key => document.querySelector(`[data-tab="${key}"]`), open = Boolean(S.sheet);
     if (!S.ready || S.busy || S.held) return;
+    if (fresh) { // 新材料、圈中某条、拿到某张小票时各提醒一次
+      if (!S.seen[fresh[0]]) return point(open ? tab(fresh[0]) : $(PAPERS[fresh[0]]), fresh[1]);
+      const card = S.found.find(id => cards[id] && !S.pins.includes(id)), pin = S.pins.find(id => pins[id] && !S.asked.has(id));
+      if (card && !open) return point(document.querySelector(`.card[data-clue="${card}"]`), cards[card]);
+      if (pin && S.rounds) point($('ask'), pins[pin]);
+      return;
+    }
     if (S.pins.some(id => S.c.clues[id].solid)) return point(open ? $('put-down') : $('stamp-ban'), solid);
     if (S.sheet === 'log' && !S.seen.manual) return point(tab('manual'), log);
     if (S.seen.manual && !S.seen.pay) point(open ? tab('pay') : $('paypaper'), pay);
@@ -827,7 +882,7 @@
   }
 
   // ---------- 便签 ----------
-  function note(lines, buttonText, next, {ke, back} = {}) {
+  function note(lines, buttonText, next, {ke, back, mood = 'fluster'} = {}) {
     show('memo');
     const paper = $('memo-paper'), button = $('memo-next');
     const write = rows => {
@@ -838,13 +893,13 @@
     };
     write(lines); paper.classList.remove('flipped'); sfx.paper();
     $('memo-ke').hidden = !ke;
-    if (ke) { setFace($('memo-face'), 'fluster'); $('memo-line').textContent = ke; }
+    if (ke) { setFace($('memo-face'), mood); $('memo-line').textContent = ke; }
     button.textContent = back ? '翻到背面' : buttonText;
     button.onclick = () => {
       wake();
       if (back && !paper.classList.contains('flipped')) {
         paper.classList.add('flipped'); sfx.paper();
-        paper.replaceChildren(el('strong', 'no', back));
+        if (Array.isArray(back)) write(back); else paper.replaceChildren(el('strong', 'no', back));
         setFace($('memo-face'), 'sorry'); $('memo-line').textContent = '……好的。';
         button.textContent = buttonText;
       } else next();
@@ -852,8 +907,8 @@
   }
   function morning(mode) {
     newRun(mode);
-    const {front, ke, back} = today().note;
-    note(front, '开始接电话', call, {ke, back});
+    const {front, ...rest} = today().note;
+    note(front, '开始接电话', call, rest);
   }
   function night() {
     newRun('endless');
@@ -866,8 +921,8 @@
   function failDay() { S = null; note(today().failed, '回到今天早上', () => morning(run.mode)); }
 
   // ---------- 封面与排班 ----------
-  // 第三格是当天的编号，没有就是还没做；前一天下过班，后一天才开门
-  const WEEK = [['周一', '只看人在哪', 'monday'], ['周二', 'IP 也会骗人', 'tuesday'], ['周三', '半夜最精神'], ['周四', '走两步就到'], ['周五', '只看此刻']];
+  // 前一天下过班，后一天才开门
+  const WEEK = [['周一', '只看人在哪', 'monday'], ['周二', 'IP 也会骗人', 'tuesday'], ['周三', '半夜最精神', 'wednesday'], ['周四', '走两步就到', 'thursday'], ['周五', '只看此刻', 'friday']];
   const unlocked = mode => { const i = WEEK.findIndex(day => day[2] === mode); return i === 0 || Boolean(store.get(WEEK[i - 1][2] + '-best')); };
   function cover() {
     const top = mode => Number(store.get(mode + '-best')) || 0;
@@ -877,18 +932,21 @@
   }
   function week() {
     $('week-days').replaceChildren(...WEEK.map(([name, title, mode], i) => {
-      const open = mode && unlocked(mode), best = open && store.get(mode + '-best');
+      const open = unlocked(mode), best = open && store.get(mode + '-best');
       const item = el('li'), row = el(open ? 'button' : 'span', 'day' + (open ? '' : ' later'));
-      row.append(el('b', '', name), el('span', '', title), el('em', '', !mode ? '敬请期待' : !open ? `上完${WEEK[i - 1][0]}解锁` : best ? `最高 ${best}` : '去上班'));
+      row.append(el('b', '', name), el('span', '', title), el('em', '', !open ? `上完${WEEK[i - 1][0]}解锁` : best ? `最高 ${best}` : '去上班'));
       if (open) row.onclick = () => { wake(); morning(mode); };
       item.append(row);
       return item;
     }));
+    $('week-ending').hidden = !store.get('friday-best');
     show('week');
   }
 
   // ---------- 下班 ----------
-  function rank({mode, right}) {
+  const outOf = mode => mode === 'week' ? 25 : DAYS[mode] ? 5 : 0;
+  function rank({mode, right, ending}) {
+    if (mode === 'week') return WEEKEND.endings[ending].title;
     if (DAYS[mode]) return right === 5 ? '准点下班' : '勉强下班';
     return (mode === 'survival' ? SURVIVAL : ENDLESS).ranks.find(([least]) => right >= least)[1];
   }
@@ -933,8 +991,12 @@
   function dayResult() {
     const {results, score, mode} = run, {day, closing, tomorrow, cases} = today();
     const right = results.filter(r => r.correct).length, solid = results.filter(r => r.solid).length;
-    const wronged = results.some(r => !r.correct && r.ban), missed = results.some(r => !r.correct && !r.ban);
-    const [mood, line] = wronged ? ['sorry', closing.wronged] : missed ? ['moved', closing.missed] : ['relief', closing.all];
+    const wronged = results.filter(r => !r.correct && r.ban), missed = results.filter(r => !r.correct && !r.ban);
+    // 有些人判错了，小克会单独提一句
+    const about = (list, lines = {}) => list.map(r => lines[r.c.id]).find(Boolean);
+    const [mood, line] = wronged.length ? ['sorry', about(wronged, closing.wrongedOf) || closing.wronged]
+      : missed.length ? ['moved', about(missed, closing.missedOf) || closing.missed] : ['relief', closing.all];
+    store.set(mode + '-last', [right, wronged.length, missed.length, score].join()); // 周五算结局用
     const total = el('p', 'score');
     total.append(el('b', '', String(score)), document.createTextNode(` / ${cases.length * 150}　判对 ${right} 位，铁证 ${solid} 份，最高\u00a0${best(mode + '-best', score)}`));
     const list = el('ol', 'ledger');
@@ -946,17 +1008,17 @@
     const miss = results.filter(r => !r.correct).pop();
     const card = {mode, right, score, solid, mood, last: miss && miss.c.id, wronged: Boolean(miss && miss.ban)};
     const [name, , next] = WEEK[WEEK.findIndex(row => row[2] === mode) + 1] || [];
-    const after = next ? [`去上${name}的班`, () => morning(next)] : ['回到排班表', week];
     return [speech(day + ' · 下班', mood, line), total, list, mailbox(results),
-      button('big', '分享战绩', () => share(card)),
-      button('plain', '看看明天的便签', () => note(tomorrow, ...after)),
+      ...(next ? [button('big', '分享战绩', () => share(card)), button('plain', '看看明天的便签', () => note(tomorrow, `去上${name}的班`, () => morning(next)))]
+        : [button('big', '看看这一周的结局', weekend), button('plain', '分享战绩', () => share(card))]),
       button('plain', `再上一次${day}`, () => morning(mode)),
       button('plain', '回到排班表', week)];
   }
-  function tally({mode, right}) {
+  function tally(card) {
+    const {mode, right} = card;
     const title = el('div', 'rank'), count = el('p');
-    count.append('审对 ', el('b', '', String(right)), DAYS[mode] ? ' / 5 位' : ' 位');
-    title.append(count, el('span', 'seal', rank({mode, right})));
+    count.append('审对 ', el('b', '', String(right)), outOf(mode) ? ` / ${outOf(mode)} 位` : ' 位');
+    title.append(count, el('span', 'seal', rank(card)));
     return title;
   }
   function survivalResult() {
@@ -1005,9 +1067,83 @@
       button('plain', '回到封面', cover)];
   }
 
+  // ---------- 整周的结局 ----------
+  function weekTally() {
+    const sum = {right: 0, wronged: 0, missed: 0, score: 0};
+    for (const [, , mode] of WEEK) {
+      const last = store.get(mode + '-last'), top = Number(store.get(mode + '-best')) || 0;
+      // 早先的存档只记了最高分，按最高分估一个
+      const [right, wronged, missed, score] = last ? last.split(',').map(Number) : [Math.min(5, Math.ceil(top / 150)), 0, 0, top];
+      sum.right += right; sum.wronged += wronged; sum.missed += missed; sum.score += score;
+    }
+    return sum;
+  }
+  const endingOf = ({right, wronged, missed}) => right === 25 ? 'model' : missed >= 3 && missed > wronged ? 'flood' : wronged >= 3 ? 'quiet' : 'home';
+  function weekend() {
+    S = null;
+    note(WEEKEND.note.front, '下班', ending, {back: WEEKEND.note.back});
+  }
+  async function ending() {
+    const sum = weekTally(), key = endingOf(sum), {art, lines} = WEEKEND.endings[key];
+    stage(art);
+    await tell(lines(sum.right));
+    if (key !== 'model') return curtain(key, sum);
+    newRun('friday'); run.self = sum; call(); // 全对的人，还有最后一份档案
+  }
+  function stage(art, dark = false) {
+    const box = $('ending-art');
+    show('ending');
+    $('ending').classList.toggle('dark', dark);
+    $('ending-card').hidden = $('ending-words').hidden = true;
+    box.className = 'ending-art ' + art; box.replaceChildren(); box.style.backgroundImage = '';
+    if (art !== 'flood') { box.style.backgroundImage = `url(assets/ending-${art}.webp)`; return; }
+    // 用这一周来过的人铺满屏幕，每人一张，只取 12 位，免得手机吃不消
+    const people = new Map(Object.values(DAYS).flatMap(day => day.cases).filter(c => window.XIAOKE_ART[c.id].face).map(c => [c.name, c.id]));
+    const ids = shuffle([...people.values()]).slice(0, 12);
+    for (let i = 0; i < 32; i++) {
+      const id = ids[i % 12], tile = el('span', 'tile'), shot = el('span', 'shot'), [x, y, w, h] = window.XIAOKE_ART[id].face;
+      crop(shot, id, [Math.max(0, x - 5), Math.max(0, y - 5), w + 10, h + 14], .95);
+      tile.style.animationDelay = `${i * .06}s`;
+      tile.append(shot, el('i', '', '来电'));
+      box.append(tile);
+    }
+    box.append(el('b', 'queue', '等待中：9999+'));
+  }
+  async function tell(lines) {
+    const box = $('ending-words'), tap = $('tap');
+    tap.hidden = false; box.hidden = false;
+    for (const line of lines) {
+      const ke = line.who === 'ke';
+      box.className = 'ending-words ' + line.who;
+      $('ending-face').hidden = !ke;
+      if (ke) setFace($('ending-face'), line.mood);
+      $('ending-name').textContent = ke ? '小克' : line.name || '';
+      if (line.sfx) sfx[line.sfx]();
+      $('ending').classList.toggle('dark', Boolean(line.dark));
+      await type($('ending-line'), plain(line.text), {pitch: ke ? 620 : 470, gain: line.who === 'note' ? .0001 : .035, ready: () => box.classList.add('ready')});
+    }
+    tap.hidden = true; box.hidden = true;
+  }
+  function curtain(key, sum) {
+    const {art, dark} = WEEKEND.endings[key], card = {mode: 'week', ending: key, right: sum.right, score: sum.score};
+    if ($('ending').hidden) stage(art, Boolean(dark)); // 刚从最后一份档案回来
+    $('ending-card').replaceChildren(el('small', '', '这一周的结局'), tally(card), el('p', 'fine', verse(card)),
+      button('big', '分享战绩', () => share(card)),
+      button('plain', '回到排班表', week));
+    $('ending-card').hidden = false;
+  }
+  async function sealSelf(kind) {
+    const {self} = WEEKEND, sum = run.self;
+    await stampDown(kind);
+    await wait(500);
+    S = null;
+    note(['小克：', ...self[kind]], '下班', () => curtain('model', sum), {ke: self.ke, mood: 'moved'});
+  }
+
   // ---------- 分享 ----------
   const nameOf = id => ([...POOL, ...Object.values(DAYS).flatMap(day => day.cases)].find(c => c.id === id) || {}).name;
-  function verse({mode, last, wronged, quit, late}) {
+  function verse({mode, last, wronged, quit, late, ending}) {
+    if (mode === 'week') return WEEKEND.endings[ending].verse;
     if (quit) return '红心没扣完，自己先下班了。';
     if (late) return '最后一位，没来得及盖章。';
     if (!last) return DAYS[mode] ? '一个都没判错。' : '';
@@ -1022,6 +1158,7 @@
   function guest(card) {
     const day = DAYS[card.mode], ready = day && unlocked(card.mode);
     const [name, words, join, start] = day ? [day.day, ready ? '这位同事刚下班。明天的班还空着，您能来吗？' : '这位同事刚下班。新人都从周一上起，您能来吗？', '我也来上班', () => morning(ready ? card.mode : 'monday')] : {
+      week: ['一周结束', '这位同事上完了一整周。下周一还缺人，您能来吗？', '我也来上班', () => morning('monday')],
       endless: ['无尽模式', '这位同事刚下班。电话还在响，您能来顶一会儿吗？', '我来顶班', night],
       survival: ['生存模式', '这位同事刚下班。每题十秒，错一次就走人。您来试试？', '我来试试', rush]
     }[card.mode];
@@ -1039,6 +1176,7 @@
   $('start-endless').onclick = () => { wake(); night(); };
   $('start-survival').onclick = () => { wake(); rush(); };
   $('week-back').onclick = cover;
+  $('week-ending').onclick = () => { wake(); weekend(); };
   $('credits').onclick = () => $('credits-dialog').showModal();
   document.querySelectorAll('[data-mute]').forEach(button => button.onclick = () => { muted = !muted; store.set('muted', muted ? '1' : '0'); wake(); mix(); paintMute(); });
   $('folder').onclick = event => {
@@ -1046,8 +1184,7 @@
     if (S && S.held) return press(S.held);
     openSheet('file');
   };
-  $('logpaper').onclick = () => openSheet('log');
-  $('paypaper').onclick = () => openSheet('pay');
+  for (const [key, id] of Object.entries(PAPERS)) $(id).onclick = () => openSheet(key);
   $('book').onclick = () => { if (S && S.ready) openSheet('manual'); };
   $('subtitle').onclick = () => { if (S && S.ready && !S.busy) openSheet('talk'); };
   $('put-down').onclick = closeSheet;

@@ -1,15 +1,19 @@
 // 战绩分享。B站 App 里走 Toy SDK（window.toy），别处退回浏览器自带的分享、下载和复制。
-// 战绩写在链接的查询参数里：m 模式，n 审对几位，s 分数（生存模式记平均用时，单位 0.1 秒），t 铁证数，x 最后判错的人，k 怎么错的。
+// 战绩写在链接的查询参数里：m 模式，n 审对几位，s 分数（生存模式记平均用时，单位 0.1 秒），t 铁证数，x 最后判错的人，k 怎么错的，e 整周的结局。
 const XIAOKE_SHARE = (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const MODES = {monday: {name: '普通模式 · 周一', most: 5}, tuesday: {name: '普通模式 · 周二', most: 5}, endless: {name: '无尽模式', most: 999}, survival: {name: '生存模式', most: 999}};
+  const MODES = {monday: {name: '普通模式 · 周一', most: 5}, tuesday: {name: '普通模式 · 周二', most: 5}, wednesday: {name: '普通模式 · 周三', most: 5},
+    thursday: {name: '普通模式 · 周四', most: 5}, friday: {name: '普通模式 · 周五', most: 5}, week: {name: '普通模式 · 一整周', most: 25},
+    endless: {name: '无尽模式', most: 999}, survival: {name: '生存模式', most: 999}};
   const KINDS = {b: 'ban', p: 'pass', q: 'quit', t: 'late'};
+  const ENDINGS = ['home', 'flood', 'quiet', 'model'];
   const points = ({mode, score}) => mode === 'survival' ? `平均 ${(score / 10).toFixed(1)} 秒盖一个章` : `${score} 分`;
 
-  function pathOf({mode, right, score, solid, last, wronged, quit, late}) {
+  function pathOf({mode, right, score, solid, last, wronged, quit, late, ending}) {
     const query = new URLSearchParams({m: mode, n: right, s: score});
     if (solid !== undefined) query.set('t', solid);
+    if (ending) query.set('e', ending);
     if (quit) query.set('k', 'q');
     else if (last) { query.set('x', last); query.set('k', late ? 't' : wronged ? 'b' : 'p'); }
     return 'index.html?' + query;
@@ -20,7 +24,8 @@ const XIAOKE_SHARE = (() => {
     if (!Object.hasOwn(MODES, mode || '')) return null;
     const number = (key, most) => { const text = query.get(key) || ''; return /^\d{1,6}$/.test(text) ? Math.min(Number(text), most) : 0; };
     const right = number('n', MODES[mode].most), kind = KINDS[query.get('k')], last = query.get('x');
-    return {mode, right, score: number('s', mode === 'survival' ? 100 : right * 150), last: last && kind && kind !== 'quit' && known(last) ? last : undefined, wronged: kind === 'ban', quit: kind === 'quit', late: kind === 'late'};
+    return {mode, right, score: number('s', mode === 'survival' ? 100 : right * 150), last: last && kind && kind !== 'quit' && known(last) ? last : undefined, wronged: kind === 'ban', quit: kind === 'quit', late: kind === 'late',
+      ending: mode === 'week' ? ENDINGS.find(name => name === query.get('e')) || ENDINGS[0] : undefined};
   }
 
   const within = (job, ms) => Promise.race([job, new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), ms))]);
@@ -54,9 +59,9 @@ const XIAOKE_SHARE = (() => {
     // 职称盖在摊开的档案右页上
     pen.save();
     pen.translate(...(art ? [648, 1002] : [W / 2, 620])); pen.rotate(-.1);
-    if (!art) pen.scale(2.2, 2.2);
     pen.font = '900 62px Yuan, sans-serif';
-    const wide = pen.measureText(card.rank).width + 44;
+    const wide = pen.measureText(card.rank).width + 44, grow = art ? 1 : Math.min(2.2, 780 / wide); // 字多就小一点，别出了边
+    pen.scale(grow, grow);
     pen.fillStyle = '#fff8eaee'; pen.fillRect(-wide / 2, -52, wide, 104);
     pen.strokeStyle = '#b3261e'; pen.lineWidth = 7; pen.strokeRect(-wide / 2, -52, wide, 104);
     text(card.rank, 0, 22, 62, '#b3261e', {align: 'center'});
@@ -68,7 +73,7 @@ const XIAOKE_SHARE = (() => {
     let x = 44;
     x += text('审对', x, TOP + 134, 50, '#3b2620') + 16;
     x += text(String(card.right), x, TOP + 142, 128, '#e06a32') + 16;
-    text(MODES[card.mode].most === 5 ? '/ 5 位' : '位', x, TOP + 134, 50, '#3b2620');
+    text(MODES[card.mode].most < 999 ? `/ ${MODES[card.mode].most} 位` : '位', x, TOP + 134, 50, '#3b2620');
     text(card.verse, 44, TOP + 214, 40, '#3b2620', {most: room});
     text(points(card), 44, TOP + 268, 32, '#7d5a48');
     text('同人虚构作品', 44, H - 22, 22, '#a98a72', {weight: 500});

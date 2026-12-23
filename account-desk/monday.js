@@ -1,8 +1,9 @@
 // 周一的全部台词与线索，对应 design/monday.md。周二起的每一天各有一个文件，写法相同。
 // u() 是来电用户的台词，k() 是小克的台词（第一个参数是小窗表情）。
 // 台词里的 [[编号|文字]] 表示这几个字可以被圈成线索。
-const u = text => ({who: 'user', text});
-const k = (mood, text) => ({who: 'ke', mood, text});
+// options 从周三起才用到，写法见 wednesday.js。
+const u = (text, options) => ({who: 'user', text, ...options});
+const k = (mood, text, options) => ({who: 'ke', mood, text, ...options});
 
 // 两个模式共用的台词
 const COMMON = {
