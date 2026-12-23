@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=design/release/xiaoke-fenghao.zip
+# Toy 不收站外跳转和表单提交，有就停下
+if grep -nE '<a [^>]*href=|<form|window\.open|location\.(assign|replace)\(|location(\.href)? *= ' index.html ./*.js; then echo '上面这些会被判成站外跳转，先改掉'; exit 1; fi
 mkdir -p design/release
 python3 - "$out" <<'P'
 import sys, zipfile, pathlib

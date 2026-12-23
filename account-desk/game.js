@@ -158,7 +158,7 @@
   }
   function rest() {
     if (S && S.held) return;
-    const w = desk.clientWidth, h = desk.clientHeight, sheet = S && S.sheet;
+    const w = desk.clientWidth, h = desk.clientHeight - parseFloat(getComputedStyle(desk).paddingBottom), sheet = S && S.sheet;
     $('arms').dataset.hold = '';
     // 看材料时左手捏住纸的左下角；笔停在封号章下面，不挡章
     const paper = $('sheet'), stamp = $('stamp-ban');
@@ -295,6 +295,14 @@
     node.style.backgroundSize = `${10000 / w}% ${20000 / h}%`;
     node.style.backgroundPosition = `${x / (100 - w) * 100}% ${(y / 2) / (100 - h / 2) * 100}%`;
   }
+  // 矮屏会裁掉画面的上下边；按平常的裁法有线索露得太少时，上下挪一挪
+  function frameFeed() {
+    const feed = $('feed'), full = feed.offsetHeight, room = $('screen').clientHeight, cut = full - room;
+    const areas = Object.values((window.XIAOKE_ART[lookOf(S.c)] || {}).spots || {});
+    const least = at => Math.min(...areas.map(([, y, , h]) => Math.min((y + h) / 100 * full - cut * at, room) - Math.max(y / 100 * full - cut * at, 0)));
+    const at = cut <= 0 || least(.45) >= 34 ? .45 : [.45, 0, .25, .75, 1].reduce((a, b) => least(b) > least(a) + 1 ? b : a);
+    feed.style.top = at * 100 + '%'; feed.style.transform = `translateY(${-at * 100}%)`;
+  }
   function buildSpots() {
     const box = $('spots');
     box.replaceChildren();
@@ -307,6 +315,7 @@
       return spot;
     };
     const art = window.XIAOKE_ART[lookOf(S.c)];
+    frameFeed();
     if (art.face) place(art.face, '看对方的脸', () => free('face'));
     for (const [id, area] of Object.entries(art.spots)) {
       if (art.late === id && !S.base) continue; // 后来才进画面的
@@ -740,7 +749,7 @@
     const bell = setInterval(() => sfx.ring(), 1500), mine = S;
     S.stopBell = () => clearInterval(bell);
     $('accept').onclick = async () => {
-      S.stopBell(); sfx.accept();
+      S.stopBell(); sfx.accept(); hideCoach();
       $('call').hidden = true; $('feed').classList.remove('off');
       await wait(300);
       await say(c.opening, 0);
@@ -972,7 +981,7 @@
     const tip = $('coach');
     if (target === $('ask')) target = $('console');
     const frame = $('shift').getBoundingClientRect(), box = target.getBoundingClientRect(), height = tip.offsetHeight, width = tip.offsetWidth;
-    const below = box.top - frame.top < height + 70;
+    const safe = parseFloat(getComputedStyle(app).paddingTop), below = box.top - frame.top - safe < height + 70;
     const left = Math.min(Math.max(8, box.left + box.width / 2 - frame.left - width / 2), frame.width - width - 8);
     tip.style.left = left + 'px';
     tip.style.top = (below ? box.bottom - frame.top + 12 : box.top - frame.top - height - 12) + 'px';
@@ -1139,6 +1148,7 @@
       el('h2', 'heading', '正确答案'), list,
       button('big', '分享战绩', () => share(card)),
       button('plain', '再来一次', sprint),
+      ...ranking.settle('survival', right, 100 - Math.min(100, score)),
       button('plain', '回到封面', cover)];
   }
   function endlessResult() {
@@ -1165,6 +1175,7 @@
     return [speech(`无尽模式 · ${shift().name}下班`, mood, line), tally(card), total, ...(misses.length ? [el('h2', 'heading', '红心丢在这里'), list] : []), mailbox(letters),
       button('big', '分享战绩', () => share(card)),
       button('plain', '再加一次班', night),
+      ...ranking.settle('endless', right, results.filter(r => r.solid).length),
       button('plain', '回到封面', cover)];
   }
 
@@ -1272,13 +1283,18 @@
   }
 
   // ---------- 接线 ----------
+  const ranking = XIAOKE_RANK({store, el, button});
   wireStamp('ban'); wireStamp('pass');
   $('start-normal').onclick = () => { wake(); sfx.paper(); week(); };
   $('start-endless').onclick = () => { wake(); night(); };
   $('start-survival').onclick = () => { wake(); rush(); };
   $('week-back').onclick = cover;
   $('week-ending').onclick = () => { wake(); weekend(); };
-  $('credits').onclick = () => $('credits-dialog').showModal();
+  // 平台不许站外跳转，来源都写成文字；作者的 B站主页走官方跳转，在别处打开时只是一段字
+  const authors = document.querySelectorAll('[data-space]');
+  authors.forEach(button => button.onclick = () => { window.toy.navigate({type: 'space', id: button.dataset.space}).catch(() => {}); });
+  $('credits').onclick = () => { authors.forEach(button => button.disabled = !window.toy); $('credits-dialog').showModal(); $('credits-dialog').scrollTop = 0; };
+  $('credits-close').onclick = () => $('credits-dialog').close();
   document.querySelectorAll('[data-mute]').forEach(button => button.onclick = () => { muted = !muted; store.set('muted', muted ? '1' : '0'); wake(); mix(); paintMute(); });
   $('folder').onclick = event => {
     event.stopPropagation();
@@ -1293,7 +1309,7 @@
   desk.addEventListener('click', event => {
     if (S && S.held && !S.busy && !event.target.closest('.stamp, .folder')) putBack();
   });
-  addEventListener('resize', () => { if (S) { rest(); coach(); } });
+  for (const change of ['resize', 'safearea']) addEventListener(change, () => { if (S) { rest(); coach(); if (!survival()) frameFeed(); } });
   document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); if (music && music.tag) mix(); });
   paintMute();
   const card = XIAOKE_SHARE.read(location.search, id => Boolean(nameOf(id)));

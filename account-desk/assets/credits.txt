@@ -1,0 +1,14 @@
+《小克封号》素材来源
+
+AI 娘角色设计：ZipZipPipe《AI娘化》
+  space.bilibili.com/4168597
+  www.pixiv.net/artworks/148186519
+鲸鱼娘原始角色：上善无形
+  space.bilibili.com/4456176
+鲸鱼娘的 DeepSeek 设计：ZipZipPipe，本作画面为改编
+  许可：CC BY-NC-SA 4.0，不可商用
+  creativecommons.org/licenses/by-nc-sa/4.0
+参考素材：AI 娘素材库，shuaizenge 整理
+  github.com/shuaizenge/ai-girls
+字体：资源圆体，SIL OFL 1.1，许可全文见 yuan-OFL.txt
+画面由 GPT Image 生成，背景音乐由 Suno 生成。

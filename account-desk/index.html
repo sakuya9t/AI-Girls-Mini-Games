@@ -17,7 +17,9 @@
 <script src="overtime.js" defer></script>
 <script src="survival.js" defer></script>
 <script src="https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js" async></script>
+<script src="safe-area.js" defer></script>
 <script src="share.js" defer></script>
+<script src="rank.js" defer></script>
 <script src="game.js" defer></script>
 </head>
 <body>
@@ -36,6 +38,7 @@
         <button class="big mode survival" id="start-survival"><b>生存模式</b><small id="survival-best">每题十秒，错一次下班</small></button>
       </div>
       <div class="cover-row">
+        <button class="plain" id="ranking" hidden>排行榜</button>
         <button class="plain" id="credits">制作人员</button>
         <button class="plain" data-mute>声音：开</button>
       </div>
@@ -143,13 +146,22 @@
   <button class="plain" id="share-close">关闭</button>
 </dialog>
 
+<dialog id="rank-dialog" aria-labelledby="rank-title">
+  <h2 id="rank-title">排行榜</h2>
+  <div class="rank-tabs" role="tablist"><button role="tab" data-board="endless">无尽模式</button><button role="tab" data-board="survival">生存模式</button></div>
+  <ol id="rank-list" aria-label="前 50 名"></ol>
+  <p id="rank-tip" role="status"></p>
+  <button class="big" id="rank-join" hidden></button>
+  <button class="plain" id="rank-close">关闭</button>
+</dialog>
+
 <dialog id="credits-dialog" aria-labelledby="credits-title">
   <h2 id="credits-title">制作人员</h2>
   <p>《小克封号》是同人虚构作品，人物、账号、记录和情节均为虚构，与 Anthropic、OpenAI、DeepSeek、xAI、谷歌、月之暗面、阿里巴巴、Mistral AI、MiniMax、Meta 及其他公司无关。</p>
-  <p>小克（Claude 娘）、GPT 娘、Grok 娘、Gemini 娘、Kimi 娘、千问娘、Mistral 娘、MiniMax 娘和 Llama 娘的角色设计：<a href="https://www.pixiv.net/artworks/148186519">ZipZipPipe《AI娘化》</a>。</p>
-  <p>鲸鱼娘的原始角色：<a href="https://space.bilibili.com/4456176">上善无形</a>；DeepSeek 设计，以及她这身行头所模仿的 GPT 娘：<a href="https://www.pixiv.net/artworks/148186519">ZipZipPipe</a>。本作画面为改编，按 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans">CC BY-NC-SA 4.0</a> 使用，不可商用。</p>
-  <p>参考素材来自 <a href="https://github.com/shuaizenge/ai-girls">AI 娘素材库</a>，游戏画面由 GPT Image 生成，背景音乐由 Suno 生成。字体为资源圆体，采用 SIL OFL 1.1 许可。</p>
-  <form method="dialog"><button class="big">关闭</button></form>
+  <p>小克（Claude 娘）、GPT 娘、Grok 娘、Gemini 娘、Kimi 娘、千问娘、Mistral 娘、MiniMax 娘和 Llama 娘的角色设计：<button class="link" data-space="4168597" aria-label="打开 ZipZipPipe 的 B站主页">ZipZipPipe</button>《AI娘化》。</p>
+  <p>鲸鱼娘的原始角色：<button class="link" data-space="4456176" aria-label="打开上善无形的 B站主页">上善无形</button>；DeepSeek 设计，以及她这身行头所模仿的 GPT 娘：<button class="link" data-space="4168597" aria-label="打开 ZipZipPipe 的 B站主页">ZipZipPipe</button>。本作画面为改编，按 CC BY-NC-SA 4.0（知识共享 署名—非商业性使用—相同方式共享 4.0 国际）使用，不可商用。</p>
+  <p>参考素材来自 GitHub 上 shuaizenge 整理的 AI 娘素材库 ai-girls，游戏画面由 GPT Image 生成，背景音乐由 Suno 生成。字体为资源圆体，采用 SIL OFL 1.1 许可。</p>
+  <button class="big" id="credits-close">关闭</button>
 </dialog>
 </body>
 </html>
