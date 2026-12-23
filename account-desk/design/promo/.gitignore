@@ -1,0 +1,9 @@
+# 录出来的东西都不进仓库
+*.mp4
+*.wav
+*.f32
+clips/
+stills/
+ducks.json
+list.txt
+__pycache__/

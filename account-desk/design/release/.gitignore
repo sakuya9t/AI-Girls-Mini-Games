@@ -1,0 +1,3 @@
+# 打出来的包不进仓库，用 design/build-release.sh 和 design/promo/ 重新生成
+*
+!.gitignore

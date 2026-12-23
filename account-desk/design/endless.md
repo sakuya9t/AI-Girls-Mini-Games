@@ -197,7 +197,7 @@
 
 链接形如 `index.html?m=endless&n=12&s=1650&x=wang&k=b`：m 模式，n 审对几位，s 分数（生存模式记平均用时，单位 0.1 秒），t 铁证数，x 最后判错的人，k 怎么错的（b 误封，p 漏放，q 自己下班，t 超时）。打开后先看到这份战绩，再由“我来顶班”进入游戏。链接谁都能改，所以只认数字和题库里的人。
 
-**上传 B站时**：打包 `index.html`、`style.css`、所有 `.js` 和 `assets/`，不带 `design/`。
+**上传 B站时**：运行 `design/build-release.sh` 打包，步骤和文案见 `design/release.md`。
 
 ## 改了台词以后
 
