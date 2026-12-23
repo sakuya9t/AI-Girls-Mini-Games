@@ -23,12 +23,15 @@ const ENDLESS = {
   ],
   // 每个版本有多难：0 是原版，1 是反转版，2 是第三个版本。没列出来的都是 3
   levels: {
-    1: ['mike0', 'dave0', 'lin0', 'emma0', 'whale0', 'tyler0', 'chen0', 'kimi0', 'qwen0', 'qwen1', 'liang1'], // IP 直接定案
+    1: ['mike0', 'dave0', 'lin0', 'emma0', 'whale0', 'tyler0', 'chen0', 'kimi0', 'qwen0', 'qwen1', 'liang1',
+      'polar1', 'lee0', 'wu1', 'bear0', 'cat0', 'cat1', 'coco1', 'llama0', 'llama1', 'gemini1',
+      'mike2', 'lin2', 'tyler2', 'jason2', 'hans2', 'olivia2', 'ingrid2', 'zhou2', 'grok2', 'hu2'], // IP 直接定案
     2: ['wang0', 'wang1', 'zhe0', 'jason0', 'jason1', 'tyler1', 'hans0', 'chen1', 'ingrid0', 'olivia0', 'zhou0', 'nurse0', 'sunny0', 'sunny1', 'bob0', 'grok0',
-      'liang0', 'qin0', 'qin1', 'momo0', 'momo1', 'dave1', 'emma1', 'whale1', 'xiaoya0'] // IP 是借来的，问一句就有依据
+      'liang0', 'qin0', 'qin1', 'momo0', 'momo1', 'dave1', 'emma1', 'whale1', 'xiaoya0',
+      'lee1', 'wu0', 'bear1', 'coco0', 'gemini0', 'dave2', 'wang2', 'momo2'] // IP 是借来的，问一句就有依据
   },
-  // 从周三到周五来加班的人
-  recruits: ['zheng', 'hu', 'meng', 'mistral', 'zhun', 'vivian', 'minimax', 'son', 'gpt'],
+  // 从周二到周五来加班的人
+  recruits: ['gemini', 'zheng', 'hu', 'meng', 'mistral', 'zhun', 'vivian', 'minimax', 'son', 'gpt'],
   // from 是从第几段起才有这一页；text 里写成 [段, 话] 的，到那一段才出现
   manual: [
     {title: '美国', rows: [
@@ -56,6 +59,7 @@ const ENDLESS = {
       '房子：国内按建筑面积卖，含公摊，套内才是屋里的。海外大多没有公摊。',
       '车牌：国内有些大城市要摇号或排队，能等好几年。',
       '小费：美国奶茶店也要。国内不用给，但叫跑腿可以加小费。',
+      '左宗棠鸡、幸运饼干：美国中餐馆的招牌，国内很少见。',
       '常识只能用来起疑，不能定案。'
     ]}
   ],

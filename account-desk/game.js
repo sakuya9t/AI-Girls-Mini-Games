@@ -283,6 +283,7 @@
   function setPanel(panel) {
     $('picture').style.backgroundPositionY = $('picture-gray').style.backgroundPositionY = panel ? '100%' : '0%';
   }
+  const lookOf = c => c.look || c.id; // look：第三个版本换了背景，借用周内的画面
   const imageOf = id => `url(assets/${window.XIAOKE_ART[id].file || id}.webp)`; // file：同一张画面换个人物编号再用
   function crop(node, id, box, ratio) {
     // 从来电画面里截一小块，用作档案照片和线索缩略图；ratio 是显示框的宽高比，画面单格为 3:2
@@ -305,7 +306,7 @@
       box.append(spot);
       return spot;
     };
-    const art = window.XIAOKE_ART[S.c.id];
+    const art = window.XIAOKE_ART[lookOf(S.c)];
     if (art.face) place(art.face, '看对方的脸', () => free('face'));
     for (const [id, area] of Object.entries(art.spots)) {
       if (art.late === id && !S.base) continue; // 后来才进画面的
@@ -353,9 +354,9 @@
       const id = S.pins[i];
       if (!id) { box.append(el('span', 'pin empty', i ? '再圈一条，对质' : '圈一条可疑的')); continue; }
       const pin = el('button', 'pin');
-      const art = window.XIAOKE_ART[S.c.id];
+      const art = window.XIAOKE_ART[lookOf(S.c)];
       const area = art.shots?.[id] || art.spots[id]; // shots：缩略图另取景
-      if (area) { const shot = el('span', 'thumb'); crop(shot, S.c.id, area, 1); pin.append(shot); }
+      if (area) { const shot = el('span', 'thumb'); crop(shot, lookOf(S.c), area, 1); pin.append(shot); }
       pin.append(el('span', 'pin-text', S.c.clues[id].label), el('span', 'x', '×'));
       pin.setAttribute('aria-label', `取消圈选：${S.c.clues[id].label}`);
       pin.onclick = () => togglePin(id);
@@ -422,7 +423,7 @@
     if (S.c[tab]) {
       if (tab === 'file') {
         const photo = el('span', 'photo');
-        crop(photo, S.c.id, window.XIAOKE_ART[S.c.id].photo, .8);
+        crop(photo, lookOf(S.c), window.XIAOKE_ART[lookOf(S.c)].photo, .8);
         page.append(photo);
       }
       for (const [label, value, clue] of S.c[tab]) {
@@ -717,9 +718,9 @@
     $('verdict').hidden = true;
     const asks = endless() ? shift().asks : 2;
     S = {c, pins: [], rounds: asks, step: c.guided ? 0 : undefined, asks, asked: new Set(), found: [], talk: [], seen: {}, sheet: null, manual: 0, held: null, busy: true, ready: false, base: 0,
-      onScreen: id => Boolean(window.XIAOKE_ART[c.id].spots[id])};
+      onScreen: id => Boolean(window.XIAOKE_ART[lookOf(c)].spots[id])};
     show('shift'); dress(); paintHud();
-    for (const id of ['picture', 'picture-gray']) $(id).style.backgroundImage = imageOf(c.id);
+    for (const id of ['picture', 'picture-gray']) $(id).style.backgroundImage = imageOf(lookOf(c));
     $('picture-gray').classList.remove('on');
     setPanel(0);
     $('spots').replaceChildren(); $('found').replaceChildren();
@@ -730,7 +731,7 @@
     $('speaker').textContent = ''; $('line').textContent = ''; $('subtitle').classList.remove('ke', 'other', 'ready', 'loud'); $('subtitle').classList.toggle('quiet', Boolean(c.quiet));
     setFace($('face'), 'calm');
     $('feed').classList.add('off');
-    crop($('folder-photo'), c.id, window.XIAOKE_ART[c.id].photo, .8);
+    crop($('folder-photo'), lookOf(c), window.XIAOKE_ART[lookOf(c)].photo, .8);
     $('folder-name').textContent = c.name; $('folder-name').classList.toggle('long', c.name.length > 4 && !/^\w+$/.test(c.name));
     refresh(); rest();
     showCall('<small>视频申诉</small><b></b><button class="accept" id="accept">接听</button>', 'ringing');
